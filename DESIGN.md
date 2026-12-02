@@ -42,8 +42,9 @@ gates.
 
 Awareness, not a lock. Main always wins, branches always rebase, every
 push asks first. A claim, a brief or a landing order is a fact a session
-reads; none of them stops anyone. Every answer ends on that sentence, and
-a session whose Lockkeeper is unreachable works exactly as it did without
+reads; none of them stops anyone. The brief and the check, the two
+answers a session reads before it works and before it pushes, end on
+that sentence (`PRINCIPLE` in `inflight.ts`), and a session whose Lockkeeper is unreachable works exactly as it did without
 it.
 
 The same holds for the advice. Clef's verdict is a comment to read and a
@@ -558,6 +559,8 @@ the bge-m3 index and the decision ledger.
 
 ## Change log
 
+- 2026-12-02: §2 said every answer ends on the principle sentence; only
+  the brief and the check do. Wording only, no behaviour changed.
 - 2026-11-23: the monitor (Cofferdam workspace decision 0096): `GET /`
   is a page for a person, behind Access, with the repositories, the
   branches in flight, the landing queue and Clef's decisions. Rendered by
