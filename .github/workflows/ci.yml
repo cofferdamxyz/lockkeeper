@@ -6,7 +6,7 @@ name: CI
 # clears a Dependabot pull request only after reading a green result comment
 # (workspace docs/runbooks/agentic-loop-completion.md §1). Deploys run only
 # from the founder's Mac (AGENTS.md); CI never deploys and holds no Cloudflare
-# token. `pnpm check` runs `wrangler types` from wrangler.jsonc, which needs no
+# token. `pnpm check` runs `cf workers types` from cloudflare.config.ts, which needs no
 # account. There is no lint step: the repository has no linter.
 on:
   push:
@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      CF_SEND_TELEMETRY: "0"
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

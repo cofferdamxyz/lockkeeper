@@ -4,25 +4,37 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Lockkeeper advises and never acts: its Wrangler config may bind nothing that could run an agent
+ * Lockkeeper advises and never acts: its Cloudflare config may bind nothing that could run an agent
  * or merge, and its source writes to GitHub only its token request and the advice comment. And
  * the source names no organisation: an organisation's values live in `lockkeeper.config.ts` and
- * `wrangler.jsonc` alone, so running your own never means editing code.
+ * `cloudflare.config.ts` alone, so running your own never means editing code.
  */
 const dir = join(import.meta.dirname, "..", "src");
 
-function stripComments(s: string): string {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-}
-
 describe("the Worker", () => {
-  it("binds no container, Artifacts, Workflow, queue, Durable Object, assets or service", () => {
-    const cfg = JSON.parse(stripComments(readFileSync(join(import.meta.dirname, "..", "wrangler.jsonc"), "utf8")));
-    for (const key of ["containers", "artifacts", "workflows", "queues", "durable_objects", "assets", "services"]) {
-      expect(cfg[key], key).toBeUndefined();
+  it("binds no container, Artifacts, Workflow, queue, Durable Object, assets or service", async () => {
+    const raw = readFileSync(join(import.meta.dirname, "..", "cloudflare.config.ts"), "utf8");
+    for (const forbidden of [
+      "bindings.durableObject",
+      "bindings.workflow",
+      "bindings.queue",
+      "bindings.worker(",
+      "bindings.workerLoader",
+      "bindings.container",
+      "bindings.artifacts",
+      "exports.durableObject",
+      "exports.workflow",
+    ]) {
+      expect(raw, forbidden).not.toContain(forbidden);
     }
-    expect(cfg.workers_dev).toBe(false);
-    expect(cfg.main).toBe("src/index.ts");
+    const { default: cfg } = await import("../cloudflare.config.ts");
+    const worker = cfg.worker as Record<string, unknown>;
+    for (const key of ["containers", "exports", "assets"]) {
+      expect(worker[key], key).toBeUndefined();
+    }
+    expect(worker.workersDev).toBe(false);
+    expect(worker.previewUrls).toBe(false);
+    expect(worker.entrypoint).toBe("src/index.ts");
   });
 
   it("writes to GitHub only its token request and the advice comment", () => {

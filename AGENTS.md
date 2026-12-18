@@ -16,7 +16,7 @@ behind Cloudflare Access (Cofferdam workspace decisions 0053 and 0092).
 It never runs an agent and never merges, opens, labels or closes
 anything. It writes to GitHub only its installation token request and the
 advice comment (`writeComment` in `github.ts`, called from `advice.ts`
-alone), and `worker/wrangler.jsonc` binds no container, Artifacts,
+alone), and `worker/cloudflare.config.ts` binds no container, Artifacts,
 Workflow, queue, Durable Object, assets or service.
 `worker/test/guard.test.ts` enforces both; widening either is a decision
 in the workspace log first (decision 0088's reporter is the one planned,
@@ -66,7 +66,7 @@ tag `competition-runner-final`. Do not bring any of it back.
 
 - Package manager: pnpm (workspace at the root). Never `npm install`.
 - No organisation in the source. `lockkeeper.config.ts` and
-  `worker/wrangler.jsonc` hold Cofferdam's values (test fixtures and
+  `worker/cloudflare.config.ts` hold Cofferdam's values (test fixtures and
   `.github/workflows/ci.yml` carry its name as data); a new
   organisation-specific value becomes a key in `worker/src/config.ts`
   with a default, never a literal. The same holds for hosts in
@@ -80,7 +80,7 @@ tag `competition-runner-final`. Do not bring any of it back.
   is never said to lock, merge or queue anything.
 - The Worker, D1 and Vectorize are named `lockkeeper-cofferdam`: they are
   Cofferdam's deployed resources, and a rename would be a new Worker.
-- Secrets go through `wrangler secret put` in `worker/`: only
+- Secrets go through `npx wrangler secret put <NAME> --name lockkeeper-cofferdam` in `worker/`: only
   `GITHUB_APP_PRIVATE_KEY`. An Access service token lives with the client
   that uses it, never in the Worker.
 - Applied migrations are never edited, comments included.
