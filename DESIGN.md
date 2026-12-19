@@ -407,6 +407,11 @@ the ordinary GitHub poll as the independent source of remote state.
 
 The client creates a linked tree from fetched origin/main, stores the
 task ID in its Git directory and opens a shell through herdr-core.
+If installed, the user-local `~/.local/bin/cofferdam-provision` Python
+helper runs in the new tree with the repository name and fetched commit
+before the terminal opens. A failed setup retains the tree and reservation
+for inspection. Correct the cache and release the lease before retrying
+with a fresh branch. Hosts without the helper keep the original workflow.
 The terminal name includes the first 24 task ID characters. Reuse
 requires the full task label and exact launch directory. Status and
 the five-second watch match local Core addresses to Git linked trees.
@@ -611,6 +616,8 @@ tool. It returns bounded text to the caller without sending terminal input.
 This prevents accidental cross-session routing within a shared account.
 
 ## Change log
+
+- 2026-12-19. Added optional provisioning before opening a task terminal (§9).
 
 - 2026-12-19. Added session-bound event rendering for SSH conversations.
 

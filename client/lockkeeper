@@ -77,6 +77,13 @@ def open_tree(root):
     print("Herdr Core", term["address"], name)
 
 
+def provision(root, base):
+    helper = Path.home() / ".local/bin/cofferdam-provision"
+    if helper.is_file():
+        subprocess.run(["/usr/bin/python3", "-I", str(helper), repo, base],
+                       cwd=root, check=True, timeout=300)
+
+
 def start(branch, paths):
     if not re.fullmatch("[a-z]+/[A-Za-z0-9][A-Za-z0-9._-]{0,99}", branch):
         raise ValueError("Use prefix/task-name")
@@ -92,6 +99,8 @@ def start(branch, paths):
     except BaseException:
         request("release", branch=branch, task=lease["task"])
         raise
+    provision(root, base)
+
     # Preserve a successfully created tree and its lease if Herdr is down.
     open_tree(root)
 

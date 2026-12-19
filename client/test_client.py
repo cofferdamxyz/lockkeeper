@@ -102,3 +102,10 @@ class Client(unittest.TestCase):
             core.assert_called_once_with("get", "t2")
         with self.assertRaises(ValueError):
             self.client["event"](dict(event, job="unsafe\ntext"))
+
+    def test_pinned_provisioner(self):
+        with patch.dict(self.env, repo="lockkeeper"), patch.object(Path, "is_file", return_value=True), patch("subprocess.run") as run:
+            self.client["provision"](Path("/tree"), "abc")
+            self.assertEqual(run.call_args.args[0][-2:], ["lockkeeper", "abc"])
+            self.assertEqual(run.call_args.kwargs["cwd"], Path("/tree"))
+            self.assertTrue(run.call_args.kwargs["check"])
