@@ -343,3 +343,38 @@ sandbox, merged through a Clef-ordered Workflow, and drew the work as a
 3D map. That code was removed on 2026-11-23; the tag
 `competition-runner-final` is its last commit, with its own README and
 design document.
+
+### Optional Herdr client
+
+On a Linux host with Python 3.9+, Git, herdr-core on PATH and a compatible local
+gateway, install `client/lockkeeper` on PATH and `client/reservations.py`
+in the gateway. The administrator supplies `/etc/lockkeeper.json` with
+`origin` (HTTPS owner prefix ending in slash), `socket` (Unix path) and
+`fetch` (argument array updating origin/main). The Worker runs independently.
+See [the client design](DESIGN.md#optional-single-host-worktree-client).
+
+Run `lockkeeper start dev/example src/example.ts` in a checkout and switch
+to the printed Core terminal. Use `lockkeeper watch` for local activity. From the
+linked tree, use `lockkeeper renew` before one hour and `lockkeeper release`
+when done. Run `python3 -B -m unittest discover -s client` for library tests.
+
+Use `lockkeeper brief` at startup. Run `lockkeeper check` from a Git
+pre-commit hook to verify staged paths. A user timer can call
+`lockkeeper pulse` from each primary clone every five minutes for
+automatic renewal in labeled Core terminals for linked worktrees. Check the brief
+and renew manually if Herdr cannot confirm working status.
+
+Local job wrappers can capture a Claude Code recipient with
+`lockkeeper event-target "$HC_TERMINAL_ID"` and pass that object as
+`target` alongside `repo`, `run`, `job`, `provider`, `reason` and optional
+integer `entries` on stdin to `lockkeeper event`. Check `delivered` in the
+response. Only fixed-form notices are supported. See the client design.
+
+In a detached review prepared by the coordinator, `lockkeeper brief`
+shows a read-only snapshot bound to HEAD and the staged tree. An expired
+or mismatched snapshot requires a fresh review. The coordinator checks live
+reservations separately.
+
+For direct Claude Code SSH conversations, `event-target desktop` binds
+events to the calling session. The matching session tool calls `event`
+to render a bounded message locally. Core terminal targets still use send.

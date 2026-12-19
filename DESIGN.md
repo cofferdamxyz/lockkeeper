@@ -387,6 +387,48 @@ Anything with an Access service token of its own reads the same routes.
 At Cofferdam: the Engineering and Security bots (`coworkers`) read the
 landing order, and the OS gatekeeper reads the present state (§6).
 
+### Optional single-host worktree client
+
+The Python client in `client/` uses a local Unix gateway with peer checks.
+The host config supplies a Git origin prefix, fetch command and socket.
+The gateway validates the repository and task branch before dispatching
+reserve, renew, release or activity to the library. No Worker binding or
+GitHub authority is added. The gateway owns submission and its credentials.
+
+A SQLite immediate transaction expires stale entries, checks exact paths
+and directory ancestry in either direction, and allocates a branch and all
+paths together. Task IDs distinguish generations under one trusted user.
+A live reservation lasts 3600 seconds from acquisition or renewal.
+The gateway supplies the actual changed paths and pins the task while
+pushing, with a 420-second crash timeout longer than its process lifetime.
+Only a successful return records a local event, deduplicated by repository,
+branch and head. A crash between remote acceptance and recording leaves
+the ordinary GitHub poll as the independent source of remote state.
+
+The client creates a linked tree from fetched origin/main, stores the
+task ID in its Git directory and opens a shell through herdr-core.
+The terminal name includes the first 24 task ID characters. Reuse
+requires the full task label and exact launch directory. Status and
+the five-second watch match local Core addresses to Git linked trees.
+A host timer can call `pulse` every five minutes. Renewal requires at
+most 1800 seconds remaining, a live matching receipt and branch,
+reported working status and a foreground directory inside the tree.
+Unknown directories skip renewal. The startup brief reports local scope.
+The optional pre-commit hook runs `check` on the active Git index with
+rename detection disabled so both paths require coverage. Disconnects, stale pane
+data and reopening a tree have no effect on ownership. A failed open
+leaves the tree available. Unmanaged edits and other hosts remain outside
+this ledger. Worker claims and landing advice are unchanged.
+
+The local client also exposes `event-target` and `event`. A caller captures
+the local Claude Code terminal address, creation time and PID. A job
+wrapper supplies a closed set of lifecycle fields on stdin. The client
+checks the live recipient again before sending a bounded notice through
+Core. It never pastes provider output or forces input. The send result
+acknowledges terminal delivery only. There is no new database, polling
+loop, provider account access or Worker route. The client runs no model.
+All processes under the same work UID share trust.
+
 ## 10. Storage
 
 D1, migrations in `worker/migrations/`. Everything is rebuildable from
@@ -557,7 +599,31 @@ the bge-m3 index and the decision ledger.
 - The guard test reads how a write is spelled, not what the code does.
   Review reads every change to `worker/src/**`.
 
+For detached reviews the client can answer `brief` offline from
+`lockkeeper-review.json` in the worktree's Git directory. The coordinator
+filters the ledger to the exact participating reservations. Check HEAD,
+the index and expiry before displaying it. This is advisory and grants no
+write authority. Attached branches continue to use the gateway.
+
+The local desktop target uses a digest of the Claude Code session ID.
+The client validates that binding when rendering an event for a session
+tool. It returns bounded text to the caller without sending terminal input.
+This prevents accidental cross-session routing within a shared account.
+
 ## Change log
+
+- 2026-12-19. Added session-bound event rendering for SSH conversations.
+
+- 2026-12-19. Added offline detached review briefs and empty-response events.
+- 2026-12-19. Added local task outcome delivery through Core (§9).
+
+- 2026-12-19. Switched the local client to Herdr Core terminals (§9).
+
+- 2026-12-19. Added startup briefs, staged-path checks and active
+  worktree renewal (§9).
+
+- 2026-12-19. Added the local Herdr worktree client and single-gateway
+  reservation and push event library (§9).
 
 - 2026-12-02: §2 said every answer ends on the principle sentence; only
   the brief and the check do. Wording only, no behaviour changed.

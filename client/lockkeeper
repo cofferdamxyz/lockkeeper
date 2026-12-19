@@ -1,0 +1,358 @@
+#!/usr/bin/python3 -I
+"""Coordinate Git worktrees through a local reservation gateway and Herdr."""
+import argparse
+import json
+import os
+import hashlib
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def run(*cmd, cwd=None):
+    return subprocess.check_output(cmd, cwd=cwd, text=True, timeout=300).rstrip("\n")
+
+
+def request(action, **fields):
+    with socket.socket(socket.AF_UNIX) as peer:
+        peer.settimeout(15)
+        peer.connect(config["socket"])
+        data = json.dumps(dict(repo=repo, action=action, **fields), ensure_ascii=False).encode()
+        if len(data) >= 16384:
+            raise ValueError("Request too large")
+        peer.sendall(data + b"\n")
+        reply = json.loads(peer.makefile("rb").readline())
+        if "error" in reply:
+            raise ValueError(reply["error"])
+        return reply
+
+
+def receipt(root):
+    return Path(run("git", "rev-parse", "--absolute-git-dir", cwd=root)) / "lockkeeper-task"
+
+
+def reserve(root, branch, paths):
+    result = request("reserve", branch=branch, paths=paths)
+    try:
+        receipt(root).write_text(result["task"] + "\n")
+    except BaseException:
+        request("release", branch=branch, task=result["task"])
+        raise
+    return result
+
+
+def terminal_name(item):
+    return "lk-" + item["task"][:24]
+
+
+def terminals():
+    rows = json.loads(run("herdr-core", "ls"))["terminals"]
+    return {t["name"]: t for t in rows if t.get("name") and t["state"] == "live"
+            and re.fullmatch(r"t[a-z0-9]+", t["address"])}
+
+
+def details(term, root, item):
+    data = json.loads(run("herdr-core", "get", term["address"]))
+    if (data.get("state") != "live" or data.get("name") != terminal_name(item)
+            or data.get("labels", {}).get("lockkeeper") != item["task"]
+            or Path(data["cwd"]).resolve() != root.resolve()):
+        raise ValueError("Core terminal does not match this worktree and reservation")
+    return data
+
+
+def open_tree(root):
+    print("Worktree", root, flush=True)
+    item, _ = current(root)
+    name = terminal_name(item)
+    term = terminals().get(name)
+    if term:
+        details(term, root, item)
+    else:
+        term = json.loads(run("herdr-core", "run", "--bg", "--no-parent", "--no-notify",
+                              "--name", name, "--label", "lockkeeper=" + item["task"],
+                              "--cwd", str(root)))
+    print("Herdr Core", term["address"], name)
+
+
+def start(branch, paths):
+    if not re.fullmatch("[a-z]+/[A-Za-z0-9][A-Za-z0-9._-]{0,99}", branch):
+        raise ValueError("Use prefix/task-name")
+    run(*config["fetch"])
+    base = run("git", "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
+    root = Path.home() / "Development" / "worktrees" / repo / branch
+    if root.exists():
+        raise ValueError("Existing worktree path")
+    lease = request("reserve", branch=branch, paths=paths)
+    try:
+        run("git", "worktree", "add", "--no-track", "-b", branch, str(root), base)
+        receipt(root).write_text(lease["task"] + "\n")
+    except BaseException:
+        request("release", branch=branch, task=lease["task"])
+        raise
+    # Preserve a successfully created tree and its lease if Herdr is down.
+    open_tree(root)
+
+
+def linked_trees(root):
+    records = run("git", "worktree", "list", "--porcelain", "-z", cwd=root).split("\0\0")
+    for record in records[1:]:  # first record is the primary checkout
+        fields = dict(part.partition(" ")[::2] for part in record.split("\0"))
+        branch = fields.get("branch", "")
+        if branch.startswith("refs/heads/") and "prunable" not in fields:
+            yield branch.removeprefix("refs/heads/"), Path(fields["worktree"])
+
+
+def status(root):
+    result = request("activity")
+    if not result["tasks"]:
+        return result
+    trees = dict(linked_trees(root))
+    live = terminals()
+    for item in result["tasks"]:
+        path = trees.get(item["branch"])
+        if not path:
+            continue
+        item["worktree"] = str(path)
+        term = live.get(terminal_name(item))
+        if term:
+            data = details(term, path, item)
+            item["terminal"] = term["address"]
+            item["state"] = (data.get("status") or {}).get("state", "unknown")
+    return result
+
+
+def current(root):
+    branch = run("git", "symbolic-ref", "--short", "HEAD", cwd=root)
+    file = receipt(root)
+    if not file.is_file():
+        raise ValueError("No task receipt. Use lockkeeper start or reserve in your task tree.")
+    task = file.read_text().strip()
+    snapshot = request("activity")
+    for item in snapshot["tasks"]:
+        if (item["branch"] == branch and item["task"] == task
+                and item["expires"] > snapshot["now"]):
+            return item, snapshot["now"]
+    raise ValueError("Missing or expired reservation. Stop editing and check activity.")
+
+
+def check(root):
+    # Read the index selected by Git, including GIT_INDEX_FILE on partial commits.
+    staged = subprocess.check_output(
+        ["git", "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD", "--"], cwd=root)
+    item, _ = current(root)
+    if item["busy"]:
+        raise ValueError("Push in progress")
+    for path in staged.split(b"\0"):
+        if path and not any(path == p.encode() or path.startswith(p.encode() + b"/")
+                            for p in item["paths"]):
+            raise ValueError("Staged path outside reservation: " + repr(path))
+    print("Lockkeeper checked", item["branch"])
+
+
+def pulse(root):
+    snapshot = request("activity")
+    due = {t["branch"]: t for t in snapshot["tasks"]
+           if 0 < t["expires"] - snapshot["now"] <= 1800}
+    if not due:
+        return
+    live = terminals()
+    for branch, path in linked_trees(root):
+        item = due.get(branch)
+        if not item:
+            continue
+        term = live.get(terminal_name(item))
+        if not term or term.get("status") != "working":
+            continue
+        data = details(term, path, item)
+        cwd = (data.get("foreground") or {}).get("cwd")
+        if (data.get("reported") is not True or (data.get("status") or {}).get("state") != "working"
+                or not cwd or not Path(cwd).is_absolute()
+                or not Path(cwd).resolve().is_relative_to(path.resolve())):
+            continue
+        try:
+            owned, now = current(path)
+        except ValueError:
+            continue
+        if owned["task"] == item["task"] and owned["branch"] == branch and owned["expires"] - now <= 1800:
+            request("renew", branch=branch, task=item["task"])
+            print("Renewed", repo, branch)
+
+
+def brief(root):
+    snapshot = request("activity")
+    branch = run("git", "branch", "--show-current", cwd=root)
+    file = receipt(root)
+    task = file.read_text().strip() if file.is_file() else None
+    mine = False
+    print("Lockkeeper", repo, branch or "detached", file=sys.stderr)
+    for item in snapshot["tasks"]:
+        own = item["branch"] == branch and item["task"] == task and item["expires"] > snapshot["now"]
+        mine |= own
+        print("Current" if own else "Reserved", item["branch"], json.dumps(item["paths"]),
+              item["expires"] - snapshot["now"], "seconds left", file=sys.stderr)
+    if not mine:
+        print("Read only here. Use lockkeeper start for writing.", file=sys.stderr)
+
+
+def core(*args):
+    return json.loads(subprocess.check_output(["herdr-core", *args], timeout=12))
+
+
+def event_target(address):
+    if address == "desktop":
+        session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{16,128}", session):
+            raise ValueError("Start from the originating Claude Code Bash tool")
+        return dict(desktop=hashlib.sha256(session.encode()).hexdigest())
+    if not re.fullmatch(r"t[a-zA-Z0-9]+", address):
+        raise ValueError("Run from Claude in a local Herdr Core terminal")
+    info = core("get", address)
+    if (info["state"] != "live" or info["address"] != address or
+            (info.get("status") or {}).get("app") != "claude-code"):
+        raise ValueError("The dispatch caller must be a live Claude Code session")
+    foreground = info.get("foreground") or {}
+    if foreground.get("name") != "claude" or not foreground.get("pid"):
+        raise ValueError("Claude Code must be in the foreground")
+    return {"address": address, "created": info["created_ms"], "pid": info["pid"],
+            "claude_pid": foreground["pid"]}
+
+
+def notify(target, message):
+    # Never inject model output or file names into an interactive prompt.
+    for attempt in range(3):
+        try:
+            if event_target(target["address"]) != target:
+                return False
+            answer = core("send", target["address"], message)
+            # Core acknowledges a paste with the receiving turn. "started"
+            # only indicates whether a new working state was observed.
+            return type(answer.get("turn")) is int and "error" not in answer
+        except subprocess.CalledProcessError:
+            if attempt < 2:
+                time.sleep(2)
+        except (KeyError, ValueError, OSError, subprocess.TimeoutExpired):
+            break
+    return False
+
+
+def event(data):
+    """Translate closed lifecycle fields to a notification, never forward task text."""
+    fields = [data[k] for k in ("repo", "run", "job")]
+    if not all(isinstance(x, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,47}", x) for x in fields):
+        raise ValueError("Invalid task identity")
+    provider, reason = data["provider"], data["reason"]
+    if provider not in ("gemini", "codex") or reason not in (
+            "complete", "hold", "worker_error", "provider_error", "credits_exhausted",
+            "rate_limited", "timeout", "empty_response"):
+        raise ValueError("Invalid event")
+    count = data.get("entries")
+    if count is not None and (type(count) is not int or not 0 <= count <= 10000000):
+        raise ValueError("Invalid progress")
+    progress = "combined staged snapshot"
+    if provider == "gemini":
+        progress = ("inspect" if count is None else f"{count} changed entries,") + " worktree retained"
+    message = (f"Lockkeeper {'/'.join(fields)} {provider}: {reason}, {progress}. "
+               f"Report ~/.local/state/cofferdam-dispatch/{'/'.join(fields)}.result. ")
+    if provider == "gemini":
+        message += "Run collect. Inspect partial edits, reassign, finish or retry later."
+    else:
+        message += "Run result. Read findings."
+        if reason == "credits_exhausted":
+            message += " Review unavailable. Retry or record an explicit unreviewed decision."
+    if "desktop" in data["target"]:
+        if data["target"] != event_target("desktop"):
+            raise ValueError("Wrong Claude session")
+        return dict(message=message)
+    return dict(delivered=notify(data["target"], message))
+
+
+def review_brief():
+    """Offline evidence only for a detached review. Never grants a reservation."""
+    if run("git", "branch", "--show-current"):
+        return False
+    path = receipt(Path.cwd()).with_name("lockkeeper-review.json")
+    if not path.exists():
+        return False
+    data = json.loads(path.read_text())
+    if (data["base"] != run("git", "rev-parse", "HEAD")
+            or not re.fullmatch(r"[0-9a-f]{40,64}", data["combined"])
+            or not data["scopes"] or any(s["expires"] <= time.time() for s in data["scopes"])
+            or subprocess.run(["git", "diff", "--cached", "--quiet", "--no-ext-diff",
+                               data["combined"], "--"], timeout=30).returncode):
+        raise ValueError("Stale review snapshot")
+    print("Read-only reservation snapshot at review start (no live access)")
+    print(json.dumps(data))
+    return True
+
+
+def main():
+    global config, repo
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True, dest="op")
+    commands.add_parser("event")
+    commands.add_parser("event-target").add_argument("address")
+    for op in ("brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
+        commands.add_parser(op)
+    for op in ("start", "reserve"):
+        cmd = commands.add_parser(op)
+        if op == "start":
+            cmd.add_argument("branch")
+        cmd.add_argument("paths", nargs="+")
+    args = parser.parse_args()
+    if args.op == "event-target":
+        print(json.dumps(event_target(args.address)))
+        return
+    if args.op == "event":
+        print(json.dumps(event(json.load(sys.stdin))))
+        return
+    if args.op == "brief" and review_brief():
+        return
+    config = json.loads(Path("/etc/lockkeeper.json").read_text())
+    origin = run("git", "remote", "get-url", "origin")
+    match = re.fullmatch(re.escape(config["origin"]) + r"([A-Za-z0-9_.-]+)\.git", origin)
+    if not match or match[1] in (".", ".."):
+        raise ValueError("Unexpected origin")
+    repo = match[1]
+    root = Path(run("git", "rev-parse", "--show-toplevel"))
+    if args.op in ("check", "pulse", "brief"):
+        {"check": check, "pulse": pulse, "brief": brief}[args.op](root)
+    elif args.op == "start":
+        start(args.branch, args.paths)
+    elif args.op == "activity":
+        print(json.dumps(request("activity"), indent=2))
+    elif args.op in ("status", "watch"):
+        previous = None
+        while True:
+            try:
+                snapshot = status(root)
+                snapshot.pop("now")
+                if snapshot != previous:
+                    print(json.dumps(snapshot, indent=2), flush=True)
+                previous = snapshot
+            except (ValueError, OSError, subprocess.SubprocessError):
+                if args.op == "status":
+                    raise
+                if previous is not False:
+                    print("Snapshot unavailable. Retrying.", file=sys.stderr)
+                previous = False
+            if args.op == "status":
+                break
+            time.sleep(5)
+    elif args.op == "open":
+        open_tree(root)
+    else:
+        branch = run("git", "symbolic-ref", "--short", "HEAD")
+        if args.op == "reserve":
+            print(json.dumps(reserve(root, branch, args.paths)))
+        else:
+            print(json.dumps(request(args.op, branch=branch, task=receipt(root).read_text().strip())))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        sys.exit(f"Lockkeeper: {exc}")
