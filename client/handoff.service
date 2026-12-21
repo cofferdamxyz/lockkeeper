@@ -1,0 +1,11 @@
+[Unit]
+Description=Private read-only handoff tools
+[Service]
+UMask=0077
+ExecStartPre=/usr/bin/mkdir -p %h/.local/share/cofferdam-mcpfs/inbox
+ExecStart=/usr/bin/env -i HOME=%h PATH=/usr/bin:/bin %h/.local/src/mcpfs-48b359f/target/release/mcpfs-fusefs mount stdio:// %h/.local/share/cofferdam-mcpfs/inbox -- %h/.local/bin/lockkeeper handoff serve
+ExecStop=/usr/bin/fusermount3 -u %h/.local/share/cofferdam-mcpfs/inbox
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=default.target
