@@ -699,3 +699,14 @@ This prevents accidental cross-session routing within a shared account.
   decision 0053): the GitHub App client, the poller, claims, the brief and
   the check, Access verification, the MCP server, the stdio proxy and the
   Claude Code hook.
+
+### Local path tiers
+
+The local client classifies literal paths offline. The highest floor wins.
+Routine covers ordinary documentation, complex covers recognized source
+files, and security covers trust boundaries, broad directories and unknown
+types. Blocked covers common private key and credential paths. The caller
+must add repository-specific restrictions, recheck actual changes and
+enforce the floor. This is routing advice, never permission to read secrets.
+The Worker sensitive-path list and GitHub authority are unchanged. A Claude
+coding event follows the worker collect path.
