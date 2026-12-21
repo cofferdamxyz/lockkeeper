@@ -732,3 +732,31 @@ shell. The driver owns its private selection and snapshots the route at
 launch. Lockkeeper still classifies paths independently. No Worker change,
 credential delegation, provider invocation or change to a live run occurs
 when selecting a profile. An absent driver fails closed.
+
+### Private handoff transport
+
+The local client stores reviewed stdin in a per-user SQLite database under
+`~/.local/state/lockkeeper-handoffs` (0700 directory, 0600 file).
+The Worker has no role. SSH authentication and tailnet ACLs are the remote
+boundary. The SSH environment check is a routing guard. Local processes
+under the same Unix identity can access the notes. No secret isolation
+between those processes, automatic expiry or off-host backup is implied.
+
+The installed model selector determines the intended Lead at submission,
+including Codex for the duet and reset modes. The selected profile is
+not evidence of a running session. For live notifications only, require
+one matching live named Primary in the workspace, verify label, foreground
+process and Claude conversation where applicable, then recheck identity
+and profile before an idle-only send. Never target a recent task by guessed
+recency. An absent or mismatched Primary leaves a pending note. Detached
+Remote threads without a matching Core identity require explicit pickup.
+
+Store before notifying. Deduplicate on Lead, delivery mode and exact text,
+including after acknowledgment. A changed profile never forwards old
+notes automatically. Only a fixed reference with a generated ID goes to
+Core. A terminal receipt does not acknowledge reading. Next-session mode
+is pull-only, with no send or session start. It is not a time lock.
+The MCPFS stdio adapter serves only pending metadata and exact-ID fetches
+using a query-only connection. The database survives remounts. Explicit
+local acknowledgment removes a record from pending but retains its text.
+An ID is a lookup key, not a permission grant.

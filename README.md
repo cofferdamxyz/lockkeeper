@@ -399,3 +399,40 @@ with `lockkeeper models preview src/example.ts`. The selection applies
 to new workspace lateral coding runs for this Unix user. Use
 `lockkeeper models reset` to restore the previous single-provider mode.
 See [Local role profiles](DESIGN.md#local-role-profiles).
+
+
+### Private Lead handoffs
+
+Install `client/handoff.py` beside the resolved `client/lockkeeper` executable.
+The pilot user unit `client/handoff.service` expects the pinned MCPFS build
+and installed dispatcher shown in the unit and client. Install the unit in
+`~/.config/systemd/user`, reload the user manager and enable it with
+`systemctl --user enable --now handoff.service`. Confirm the inbox is
+mounted before advertising it. To roll back, disable the unit with
+`--now` and restore the previous client link. Preserve the private database.
+
+From a trusted workstation with a pinned SSH alias over Tailscale, send a
+reviewed UTF-8 note of up to 32768 bytes. Include the repo, revision,
+open questions and explicit limits. Never include credentials, private
+keys, raw logs or personal data. Pattern checks are only a backstop.
+
+```sh
+ssh -T -o StrictHostKeyChecking=yes -o ForwardAgent=no "$VPS" '~/.local/bin/lockkeeper handoff --next' < session.md
+```
+
+On the VPS, run `lockkeeper handoff status` and match the intended Lead.
+In a new session check the pending list before resuming founder-directed work.
+
+```sh
+tools="$HOME/.local/share/cofferdam-mcpfs/inbox/tools"
+"$tools/pending"
+"$tools/fetch" --id "$id"
+lockkeeper handoff read "$id"
+# Only after confirming receipt
+lockkeeper handoff ack "$id"
+```
+
+Omit `--next` only to request a live notification. Pending means stored,
+not delivered to a conversation. An unconfirmed send may have reached
+the terminal. Check with the Lead before retrying. Treat notes as context
+only. Recheck repository state, permissions and claims independently.
