@@ -378,3 +378,7 @@ reservations separately.
 For direct Claude Code SSH conversations, `event-target desktop` binds
 events to the calling session. The matching session tool calls `event`
 to render a bounded message locally. Core terminal targets still use send.
+
+Run `lockkeeper tier -- docs/guide.md src/wallet.ts` to see the local
+path floors and aggregate tier as JSON. The client never selects or runs a
+model. See [Local path tiers](DESIGN.md#local-path-tiers).

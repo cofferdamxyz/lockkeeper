@@ -253,7 +253,7 @@ def event(data):
     if not all(isinstance(x, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,47}", x) for x in fields):
         raise ValueError("Invalid task identity")
     provider, reason = data["provider"], data["reason"]
-    if provider not in ("gemini", "codex") or reason not in (
+    if provider not in ("gemini", "claude", "codex") or reason not in (
             "complete", "hold", "worker_error", "provider_error", "credits_exhausted",
             "rate_limited", "timeout", "empty_response"):
         raise ValueError("Invalid event")
@@ -261,11 +261,11 @@ def event(data):
     if count is not None and (type(count) is not int or not 0 <= count <= 10000000):
         raise ValueError("Invalid progress")
     progress = "combined staged snapshot"
-    if provider == "gemini":
+    if provider in ("gemini", "claude"):
         progress = ("inspect" if count is None else f"{count} changed entries,") + " worktree retained"
     message = (f"Lockkeeper {'/'.join(fields)} {provider}: {reason}, {progress}. "
                f"Report ~/.local/state/cofferdam-dispatch/{'/'.join(fields)}.result. ")
-    if provider == "gemini":
+    if provider in ("gemini", "claude"):
         message += "Run collect. Inspect partial edits, reassign, finish or retry later."
     else:
         message += "Run result. Read findings."
@@ -297,10 +297,48 @@ def review_brief():
     return True
 
 
+def tier(path):
+    """Conservative path floor. The caller may add repository-specific constraints."""
+    p = path.removesuffix("/")
+    if (not p or not p.isprintable() or set(p) & set("*?[]\\") or
+            set(p.split("/")) & {"", ".", "..", ".git"}):
+        raise ValueError("Literal paths only")
+    s = p.casefold()
+    leaf = s.split("/")[-1]
+    if (leaf == ".env" or leaf.startswith(".env.") or leaf in
+            (".npmrc", ".netrc", "id_rsa", "id_ed25519", "credentials.json") or
+            s.endswith((".pem", ".p12", ".pfx", ".key", ".jks", ".keystore")) or
+            any(part in {"secrets", ".ssh", ".aws", ".gnupg"} or part.endswith("-secrets")
+                for part in s.split("/"))):
+        return "blocked"
+    if (path.endswith("/") or not p.isascii() or "." not in leaf or
+            any(part.startswith(".") for part in s.split("/")) or
+            re.search(r"passkey|wallet|signer|signing|session|authority|auth|ceremony|relay|"
+                      r"selfbind|userop|recovery|escrow|payment|treasury|arbitrat|contract|"
+                      r"attest|passport|encrypt|crypto|identity|secret|token|credential|deploy|"
+                      r"wrangler|migration|policy|security|permission|lockkeeper|shipyard|"
+                      r"(^|/)(aa|self|env|ci|infra|scripts|config|admin)([./]|$)", s)):
+        return "security"
+    if leaf in {"agents.md", "claude.md", "gemini.md", "skill.md"}:
+        return "security"
+    if (s.startswith("docs/") or s == "readme.md") and s.endswith(".md"):
+        return "routine"
+    if s.endswith((".ts", ".tsx", ".js", ".jsx", ".css", ".py", ".txt", ".md")):
+        return "complex"
+    return "security"
+
+
+def classify(paths):
+    levels = ("routine", "complex", "security", "blocked")
+    rows = {path: tier(path) for path in paths}
+    return dict(version=1, paths=rows, floor=max(rows.values(), key=levels.index))
+
+
 def main():
     global config, repo
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="op")
+    commands.add_parser("tier").add_argument("paths", nargs="+")
     commands.add_parser("event")
     commands.add_parser("event-target").add_argument("address")
     for op in ("brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
@@ -311,6 +349,9 @@ def main():
             cmd.add_argument("branch")
         cmd.add_argument("paths", nargs="+")
     args = parser.parse_args()
+    if args.op == "tier":
+        print(json.dumps(classify(args.paths)))
+        return
     if args.op == "event-target":
         print(json.dumps(event_target(args.address)))
         return
