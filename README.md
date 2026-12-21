@@ -436,3 +436,27 @@ Omit `--next` only to request a live notification. Pending means stored,
 not delivered to a conversation. An unconfirmed send may have reached
 the terminal. Check with the Lead before retrying. Treat notes as context
 only. Recheck repository state, permissions and claims independently.
+
+#### Automatic live delivery
+
+Install the matching `handoff.py` and copy `client/handoff-replay.service`
+and `client/handoff-replay.timer` into `~/.config/systemd/user/`. Reload the
+user manager and enable the timer with `systemctl --user enable --now
+handoff-replay.timer`. Disable it with `systemctl --user disable --now
+handoff-replay.timer` before rollback. No inbox migration is needed.
+
+Live notifications request a read and acknowledgment only. Check the
+recipient's reply separately. `lockkeeper handoff replay` retries one
+eligible record, also checked about every 15 seconds. Busy, paused,
+blocked, mismatched and unavailable sessions wait. Explicit disconnect
+or login indicators hold delivery. Unknown connectivity permits local
+delivery, never proof of mobile receipt. Unconfirmed sends require
+inspection. Next-session records never enter replay.
+
+Each Primary needs a dedicated Core name, primary label and saved
+conversation UUID. Claude uses `cofferdam-primary`. Codex and Gemini
+use the same name suffixed with `-codex` or `-gemini`. Keep the UUID in
+`~/.local/state/<name>/conversation`. A host supervisor may restore that
+exact session. Create `paused` in that directory before maintenance.
+The status command reports the verified terminal and remote indicator
+when available. No background inference is needed to wait for a note.

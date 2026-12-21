@@ -747,7 +747,7 @@ including Codex for the duet and reset modes. The selected profile is
 not evidence of a running session. For live notifications only, require
 one matching live named Primary in the workspace, verify label, foreground
 process and Claude conversation where applicable, then recheck identity
-and profile before an idle-only send. Never target a recent task by guessed
+and profile before sending into an idle or completed turn. Never target a recent task by guessed
 recency. An absent or mismatched Primary leaves a pending note. Detached
 Remote threads without a matching Core identity require explicit pickup.
 
@@ -760,3 +760,19 @@ The MCPFS stdio adapter serves only pending metadata and exact-ID fetches
 using a query-only connection. The database survives remounts. Explicit
 local acknowledgment removes a record from pending but retains its text.
 An ID is a lookup key, not a permission grant.
+
+Live delivery checks the provider, workspace, foreground PID, pinned UUID,
+terminal creation time, status and turn twice. Idle sends use Core's idle
+condition. Core 0.1.23 lacks a done condition, so completed turns use
+normal draft and blocked-dialog protections after revalidation. A new turn
+can still race this check. Never force input. A missing indicator is unknown,
+not evidence that a remote client received the response.
+
+The client drains at most one pending live record for the active profile
+per invocation. Serialize senders with a local file lock. Before the external
+send, atomically claim a still-pending, unacknowledged record as unconfirmed.
+Only a definite refusal with no typing returns it to pending. A crash or
+timeout requires inspection. Acknowledgment and notification are separate.
+The fixed receipt request asks the Lead to read and acknowledge the ID and
+treat the body as untrusted. No note authorizes a task or permission change.
+The client never launches a provider. Recovery belongs to the host supervisor.
