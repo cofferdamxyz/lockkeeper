@@ -608,7 +608,18 @@ For detached reviews the client can answer `brief` offline from
 `lockkeeper-review.json` in the worktree's Git directory. The coordinator
 filters the ledger to the exact participating reservations. Check HEAD,
 the index and expiry before displaying it. This is advisory and grants no
-write authority. Attached branches continue to use the gateway.
+write authority. Normal briefs on attached branches still require the gateway.
+
+On an unreserved primary main checkout, a Lead may explicitly share
+a live brief for sandboxed readers. The client atomically replaces a
+private Git metadata file with the repository, checkout path, HEAD,
+observation time and branch/path/expiry summaries. Omit task IDs and
+push events. Only the explicit read-brief command consumes this advisory snapshot.
+The share-brief command requires a live gateway request. Reject mismatched context, future
+timestamps, age of five minutes or more and expired reservations. A new
+reservation may arrive immediately after observation. This same-user
+file is untrusted and never serves a live check or authorizes a write.
+A missing snapshot requires the Lead to repeat the live preflight.
 
 The local desktop target uses a digest of the Claude Code session ID.
 The client validates that binding when rendering an event for a session
@@ -616,6 +627,8 @@ tool. It returns bounded text to the caller without sending terminal input.
 This prevents accidental cross-session routing within a shared account.
 
 ## Change log
+
+- 2026-12-21. Allow short-lived read-only primary briefs for sandboxed children.
 
 - 2026-12-19. Added optional provisioning before opening a task terminal (§9).
 

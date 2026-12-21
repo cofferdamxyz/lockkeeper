@@ -370,6 +370,15 @@ Local job wrappers can capture a Claude Code recipient with
 integer `entries` on stdin to `lockkeeper event`. Check `delivered` in the
 response. Only fixed-form notices are supported. See the client design.
 
+For Codex Remote on the primary main checkout, the Lead can run
+`lockkeeper share-brief` with live access before dispatching
+read-only children. Approve that exact command once if needed. Children
+use `lockkeeper read-brief` as their startup brief and run `lockkeeper tier -- PATH` separately in the
+sandbox. The reader never contacts the gateway. A matching snapshot lasts
+up to five minutes. Ordinary briefs and write checks retain live access requirements. If missing or stale, return
+the blocker to the Lead. Never request child escalation or use this
+snapshot for editing, overlap clearance or publishing.
+
 In a detached review prepared by the coordinator, `lockkeeper brief`
 shows a read-only snapshot bound to HEAD and the staged tree. An expired
 or mismatched snapshot requires a fresh review. The coordinator checks live

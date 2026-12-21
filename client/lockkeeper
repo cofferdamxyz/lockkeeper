@@ -9,6 +9,8 @@ import socket
 import subprocess
 import sys
 import time
+import tempfile
+import stat
 from pathlib import Path
 
 
@@ -190,8 +192,65 @@ def pulse(root):
             print("Renewed", repo, branch)
 
 
-def brief(root):
+BRIEF_TTL = 300
+
+
+def primary_context(root):
+    marker = receipt(root)
+    if (run("git", "branch", "--show-current", cwd=root) != "main"
+            or marker.parent != root / ".git" or marker.parent.is_symlink()
+            or os.path.lexists(marker)):
+        raise ValueError("Sharing requires an unreserved primary main checkout")
+    return dict(repo=repo, root=str(root), head=run("git", "rev-parse", "HEAD", cwd=root))
+
+
+def publish_brief(root, context, snapshot):
+    if primary_context(root) != context:
+        raise ValueError("Checkout changed during brief")
+    now = snapshot["now"]
+    entries = [dict(branch=t["branch"], paths=t["paths"], expires=t["expires"])
+               for t in snapshot["tasks"] if t["repo"] == repo and t["expires"] > now]
+    data = json.dumps(dict(context=context, observed=now, reservations=entries)).encode()
+    if len(data) > 262144:
+        raise ValueError("Brief too large")
+    tmp = tempfile.NamedTemporaryFile(dir=root / ".git", delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+        os.replace(tmp.name, root / ".git/lockkeeper-readonly.json")
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
+def offline_brief(root):
+    context = primary_context(root)
+    path = root / ".git/lockkeeper-readonly.json"
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_size > 262144):
+            raise ValueError("Unsafe read-only brief")
+        data = json.loads(stream.read(262145))
+    now = time.time()
+    if (not isinstance(data, dict) or data["context"] != context
+            or type(data["observed"]) is not int
+            or not 0 <= now - data["observed"] < BRIEF_TTL
+            or not isinstance(data["reservations"], list)
+            or any(not isinstance(r, dict) or type(r["expires"]) is not int
+                   or r["expires"] <= now or set(r) != {"branch", "paths", "expires"}
+                   for r in data["reservations"])):
+        raise ValueError("Stale or mismatched read-only brief")
+    print("Read-only snapshot. No live access or write authority. "
+          "Ask the Lead for live checks.", file=sys.stderr)
+    print(json.dumps(data), file=sys.stderr)
+
+
+def brief(root, share=False):
+    context = primary_context(root) if share else None
     snapshot = request("activity")
+    if share:
+        publish_brief(root, context, snapshot)
     branch = run("git", "branch", "--show-current", cwd=root)
     file = receipt(root)
     task = file.read_text().strip() if file.is_file() else None
@@ -341,7 +400,7 @@ def main():
     commands.add_parser("tier").add_argument("paths", nargs="+")
     commands.add_parser("event")
     commands.add_parser("event-target").add_argument("address")
-    for op in ("brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
+    for op in ("share-brief", "read-brief", "brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
         commands.add_parser(op)
     for op in ("start", "reserve"):
         cmd = commands.add_parser(op)
@@ -367,8 +426,12 @@ def main():
         raise ValueError("Unexpected origin")
     repo = match[1]
     root = Path(run("git", "rev-parse", "--show-toplevel"))
-    if args.op in ("check", "pulse", "brief"):
-        {"check": check, "pulse": pulse, "brief": brief}[args.op](root)
+    if args.op == "read-brief":
+        offline_brief(root)
+    elif args.op in ("brief", "share-brief"):
+        brief(root, args.op == "share-brief")
+    elif args.op in ("check", "pulse"):
+        {"check": check, "pulse": pulse}[args.op](root)
     elif args.op == "start":
         start(args.branch, args.paths)
     elif args.op == "activity":
