@@ -395,7 +395,10 @@ def classify(paths):
 
 def main():
     global config, repo
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ["models"]:
+        driver = Path.home() / ".local/bin/shipyard-lateral"
+        os.execv(driver, [str(driver), "models", *sys.argv[2:]])
+    parser = argparse.ArgumentParser(description=__doc__, epilog="models: list, show, use PROFILE, reset, preview PATH...")
     commands = parser.add_subparsers(required=True, dest="op")
     commands.add_parser("tier").add_argument("paths", nargs="+")
     commands.add_parser("event")

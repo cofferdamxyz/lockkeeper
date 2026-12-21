@@ -391,3 +391,11 @@ to render a bounded message locally. Core terminal targets still use send.
 Run `lockkeeper tier -- docs/guide.md src/wallet.ts` to see the local
 path floors and aggregate tier as JSON. The client never selects or runs a
 model. See [Local path tiers](DESIGN.md#local-path-tiers).
+
+With a matching Shipyard lateral installation, run `lockkeeper models list`
+or `lockkeeper models show`. Use `lockkeeper models use claude-gemini-codex`
+for Lead, Coding and Adversarial respectively. Preview the path floor
+with `lockkeeper models preview src/example.ts`. The selection applies
+to new workspace lateral coding runs for this Unix user. Use
+`lockkeeper models reset` to restore the previous single-provider mode.
+See [Local role profiles](DESIGN.md#local-role-profiles).

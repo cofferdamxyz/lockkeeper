@@ -723,3 +723,12 @@ must add repository-specific restrictions, recheck actual changes and
 enforce the floor. This is routing advice, never permission to read secrets.
 The Worker sensitive-path list and GitHub authority are unchanged. A Claude
 coding event follows the worker collect path.
+
+### Local role profiles
+
+The models subcommand delegates only profile management to the developer's
+installed Shipyard lateral driver. It passes literal arguments without a
+shell. The driver owns its private selection and snapshots the route at
+launch. Lockkeeper still classifies paths independently. No Worker change,
+credential delegation, provider invocation or change to a live run occurs
+when selecting a profile. An absent driver fails closed.
