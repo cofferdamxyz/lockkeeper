@@ -109,3 +109,100 @@ class Client(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-2:], ["lockkeeper", "abc"])
             self.assertEqual(run.call_args.kwargs["cwd"], Path("/tree"))
             self.assertTrue(run.call_args.kwargs["check"])
+
+
+class PrimarySnapshot(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import errno
+        self.client = runpy.run_path(str(Path(__file__).with_name("lockkeeper")))
+        self.brief = self.client["brief"]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.git = self.root / ".git"
+        self.git.mkdir()
+        self.path = self.git / "lockkeeper-readonly.json"
+        self.branch, self.head = "main", "a"*40
+        self.denied = PermissionError(errno.EPERM, "sandbox")
+        self.live = dict(now=100, tasks=[dict(repo="demo", branch="dev/b", paths=["a"],
+                         task="private-id", expires=500)], pushes=["private-event"])
+        self.request = Mock(return_value=self.live)
+        def git(*args, cwd=None):
+            return {"--show-current": self.branch, "HEAD": self.head,
+                    "--absolute-git-dir": str(self.git)}[args[-1]]
+        for ctx in (patch.dict(self.brief.__globals__, repo="demo", run=git, request=self.request),
+                    patch("time.time", return_value=101), patch("builtins.print")):
+            self.output = ctx.start()
+            self.addCleanup(ctx.stop)
+
+    def publish(self):
+        self.brief(self.root, True)
+        self.request.side_effect = self.denied
+        self.output.reset_mock()
+
+    def test_snapshot_never_calls_gateway(self):
+        self.brief(self.root)
+        self.assertFalse(self.path.exists())
+        self.publish()
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        self.request.reset_mock()
+        self.client["offline_brief"](self.root)
+        self.request.assert_not_called()
+        output = str(self.output.call_args_list)
+        self.assertIn("Read-only snapshot", output)
+        self.assertIn("dev/b", output)
+        for bad in ("Current", "private-id", "private-event"):
+            self.assertNotIn(bad, output)
+        for share in (False, True):
+            with self.assertRaises(PermissionError):
+                self.brief(self.root, share)
+
+    def test_checkout_and_expiry(self):
+        self.publish()
+        for now in (99, 400):
+            with patch("time.time", return_value=now), self.assertRaises(ValueError):
+                self.client["offline_brief"](self.root)
+        for field, value in (("branch", "dev/x"), ("head", "b"*40)):
+            with patch.object(self, field, value), self.assertRaises(ValueError):
+                self.client["offline_brief"](self.root)
+        (self.git / "lockkeeper-task").touch()
+        with self.assertRaises(ValueError):
+            self.client["offline_brief"](self.root)
+
+    def test_expired_lease_and_unsafe_file(self):
+        self.live["tasks"][0]["expires"] = 101
+        self.publish()
+        with self.assertRaises(ValueError):
+            self.client["offline_brief"](self.root)
+        self.path.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, "Unsafe"):
+            self.client["offline_brief"](self.root)
+        self.path.unlink()
+        self.path.symlink_to(self.git / "other")
+        with self.assertRaises(OSError):
+            self.client["offline_brief"](self.root)
+
+    def test_missing_and_live_check(self):
+        with self.assertRaises(FileNotFoundError):
+            self.client["offline_brief"](self.root)
+        self.publish()
+        (self.git / "lockkeeper-task").write_text("id")
+        with self.assertRaises(PermissionError):
+            self.client["current"](self.root)
+
+    def test_changed_checkout_cannot_publish(self):
+        def moved(*args):
+            self.head = "b"*40
+            return self.live
+        self.request.side_effect = moved
+        with self.assertRaises(ValueError):
+            self.brief(self.root, True)
+        self.assertFalse(self.path.exists())
+
+    def test_wrong_repo_and_linked_tree(self):
+        self.publish()
+        with patch.dict(self.brief.__globals__, repo="other"), self.assertRaises(ValueError):
+            self.client["offline_brief"](self.root)
+        with self.assertRaises(ValueError):
+            self.client["offline_brief"](self.root / "linked")
