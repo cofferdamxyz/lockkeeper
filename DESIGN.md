@@ -387,6 +387,27 @@ Anything with an Access service token of its own reads the same routes.
 At Cofferdam: the Engineering and Security bots (`coworkers`) read the
 landing order, and the OS gatekeeper reads the present state (§6).
 
+### Codex Remote terminal outcomes
+
+An opt-in local client watches file changes under the user's Codex sessions
+directory and reads structured thread state via the Unix control socket.
+It reads full turns in memory. Only IDs, depth and a fixed outcome enter
+local receipts. No prompt or command content goes to the Worker. Current
+turn participants must match both parent references, depth, working
+directory and root turn. A live relay can expose its own children.
+Only the latest child turn is considered. A terminal interruption or
+failure with a declined command takes the command_declined label.
+Other interruptions and failures keep their status. Pending approvals
+and successful completions stay on the native path.
+
+The adapter rechecks the Lead and guards turn/steer with expectedTurnId.
+An exclusive local receipt precedes the attempt and a separate marker
+records daemon acceptance. Delivery is at most once per child turn.
+A crash, lost acknowledgement, missed file event or already finished
+Lead may require operator reconciliation. Acceptance does not prove
+the Lead processed the message. The socket carries the user's authority,
+so only run trusted builds. No daemon configuration changes are needed.
+
 ### Optional single-host worktree client
 
 The Python client in `client/` uses a local Unix gateway with peer checks.
@@ -622,6 +643,7 @@ This prevents accidental cross-session routing within a shared account.
 - 2026-12-19. Added session-bound event rendering for SSH conversations.
 
 - 2026-12-19. Added offline detached review briefs and empty-response events.
+- 2026-12-21. Added optional Codex Remote child failure callbacks.
 - 2026-12-19. Added local task outcome delivery through Core (§9).
 
 - 2026-12-19. Switched the local client to Herdr Core terminals (§9).
