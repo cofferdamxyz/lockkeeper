@@ -1,0 +1,8 @@
+[Unit]
+Description=Check pending live handoffs
+[Timer]
+OnStartupSec=15s
+OnUnitInactiveSec=15s
+AccuracySec=2s
+[Install]
+WantedBy=timers.target
