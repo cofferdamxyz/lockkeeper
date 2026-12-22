@@ -79,11 +79,23 @@ def open_tree(root):
     print("Herdr Core", term["address"], name)
 
 
-def provision(root, base):
+def scratch_module():
+    import importlib.util
+    path = Path(__file__).resolve().with_name("scratch.py")
+    if Path(__file__).resolve() == Path("/usr/local/bin/lockkeeper"):
+        path = Path("/usr/local/lib/cofferdam-shipyard/scratch.py")
+    spec = importlib.util.spec_from_file_location("task_scratch", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def provision(root, base, task=None):
     helper = Path.home() / ".local/bin/cofferdam-provision"
     if helper.is_file():
         subprocess.run(["/usr/bin/python3", "-I", str(helper), repo, base],
-                       cwd=root, check=True, timeout=300)
+                       cwd=root, check=True, timeout=300,
+                       env=dict(os.environ, TMPDIR=str(scratch_module().allocate(task))) if task else None)
 
 
 def start(branch, paths):
@@ -101,7 +113,7 @@ def start(branch, paths):
     except BaseException:
         request("release", branch=branch, task=lease["task"])
         raise
-    provision(root, base)
+    provision(root, base, lease["task"])
 
     # Preserve a successfully created tree and its lease if Herdr is down.
     open_tree(root)
@@ -406,7 +418,7 @@ def main():
     commands.add_parser("tier").add_argument("paths", nargs="+")
     commands.add_parser("event")
     commands.add_parser("event-target").add_argument("address")
-    for op in ("share-brief", "read-brief", "brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
+    for op in ("scratch", "scratch-shared", "scratch-gc", "share-brief", "read-brief", "brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
         commands.add_parser(op)
     for op in ("start", "reserve"):
         cmd = commands.add_parser(op)
@@ -414,6 +426,9 @@ def main():
             cmd.add_argument("branch")
         cmd.add_argument("paths", nargs="+")
     args = parser.parse_args()
+    if args.op == "scratch-shared":
+        print(scratch_module().allocate("shared"))
+        return
     if args.op == "tier":
         print(json.dumps(classify(args.paths)))
         return
@@ -432,7 +447,17 @@ def main():
         raise ValueError("Unexpected origin")
     repo = match[1]
     root = Path(run("git", "rev-parse", "--show-toplevel"))
-    if args.op == "read-brief":
+    if args.op == "scratch":
+        if not run("git", "branch", "--show-current", cwd=root) and not receipt(root).exists():
+            print(scratch_module().allocate("shared"))
+        else:
+            item, _ = current(root)
+            print(scratch_module().allocate(item["task"]))
+    elif args.op == "scratch-gc":
+        scratch = scratch_module()
+        if scratch.pending(repo):
+            scratch.collect(repo, request("activity"), terminals(), origin)
+    elif args.op == "read-brief":
         offline_brief(root)
     elif args.op in ("brief", "share-brief"):
         brief(root, args.op == "share-brief")
@@ -467,7 +492,14 @@ def main():
         if args.op == "reserve":
             print(json.dumps(reserve(root, branch, args.paths)))
         else:
-            print(json.dumps(request(args.op, branch=branch, task=receipt(root).read_text().strip())))
+            task = receipt(root).read_text().strip()
+            reply = request(args.op, branch=branch, task=task)
+            print(json.dumps(reply))
+            if args.op == "release" and reply.get("released") is True:
+                try:
+                    scratch_module().queue(repo, branch, task)
+                except (ValueError, OSError) as exc:
+                    print("Scratch retained:", exc, file=sys.stderr)
 
 
 if __name__ == "__main__":
