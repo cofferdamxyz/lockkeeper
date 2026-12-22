@@ -377,7 +377,7 @@ The page is written as text by the Worker and carries no script. Every
 string a pull request, a claim or an identity chose is escaped on its way
 in, with the characters that hide or reorder text removed; a number is
 written only where its type was checked; a link leads to a
-`https://github.com/` URL or to the page itself; and the content
+`https://github.com/` URL, the page itself or the reviewed HTTPS dashboard root; and the content
 policy is `default-src 'none'` with inline style, the two fonts and one
 inline icon allowed and nothing else: no script, no connection, no frame,
 no form. The page never says more than the ledger holds: open pull
@@ -849,3 +849,11 @@ New terminal names include a short task slug and a reservation suffix.
 Existing opaque names still work. Reuse and renewal require a matching
 terminal address, full reservation label and checkout. If both names
 are live, resolve the conflict manually. Titles have no authority.
+
+### Engineering navigation
+
+A deployment can set brainHost in its reviewed organisation configuration.
+Only a person sees the second destination. The link opens the HTTPS root
+with no query and no referrer. It makes no background request. Dashboard
+authorization is independent. Never give the monitor dashboard credentials,
+data or a service binding. Omit the host to remove the link.

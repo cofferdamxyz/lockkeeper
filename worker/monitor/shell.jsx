@@ -28,6 +28,7 @@ function Monitor() {
   return <main>
     <header className="mast">
       <div className="brand">@@mark@@<h1>Lockkeeper</h1><Badge variant="secondary" className="mode">Read only</Badge></div>
+      @@navigation@@
       <p>Polled @@poll@@ · Advised @@advice@@</p>
     </header>
     <div className="intro"><div className="eyebrow">Engineering / Activity</div>

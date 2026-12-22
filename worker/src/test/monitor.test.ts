@@ -75,6 +75,19 @@ async function world() {
 const who = { who: `someone ${EVIL}`, kind: "person" } as const;
 
 describe("the monitor page", () => {
+  it("keeps dashboard navigation independent of the ledger and person", async () => {
+    const { env } = await world();
+    const data = await monitorData(env, who);
+    const host = "brain.example.org";
+    const { hrefs } = await parsed(renderMonitor(data, host));
+    expect(hrefs.filter(href => href.startsWith("https://") && new URL(href).hostname === host)).toEqual(["https://brain.example.org/"]);
+    for (const bad of ["", "foo.example/path", "user@foo.org", EVIL, "host.org?repo=bad", "host.org:88"]) {
+      expect(renderMonitor(data, bad)).not.toContain("Second Brain");
+    }
+    expect(renderMonitor({ ...data, who: { kind: "service", who: "bot" } }, host)).not.toContain(host);
+    expect(MONITOR_HEADERS["referrer-policy"]).toBe("no-referrer");
+  });
+
   it("shows the queue, what is in flight, Clef's decisions and the repositories", async () => {
     const { env } = await world();
     const html = renderMonitor(await monitorData(env, who));
