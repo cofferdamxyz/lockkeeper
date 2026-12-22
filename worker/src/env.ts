@@ -3,6 +3,7 @@
  * merge: no container, Workflow, queue, Durable Object or service binding (the guard test).
  */
 export interface LockkeeperEnv {
+  PANEL_VAPID?: string;
   DB: D1Database;
   /** Workers AI for bge-m3 embeddings. Without it overlap is by path only. */
   AI?: Ai;

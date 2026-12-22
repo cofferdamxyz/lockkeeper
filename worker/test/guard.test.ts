@@ -42,8 +42,18 @@ describe("the Worker", () => {
     // review still reads every change to this directory (it is on the sensitive list).
     for (const f of readdirSync(dir, { recursive: true }).map(String).filter((x) => x.endsWith(".ts") && !x.includes("test/"))) {
       const src = readFileSync(join(dir, f), "utf8");
-      // Nothing PUTs or DELETEs on GitHub. Outside the client nothing names a write method at all.
+      // Nothing PUTs or DELETEs on GitHub. Only the separate browser push transport can POST outside the client.
       expect(src.match(/method:\s*["'`](PUT|DELETE)["'`]/gi) ?? [], f).toEqual([]);
+      if (f === "push.ts") {
+        // 0180. Exactly one empty push to the validated provider. No GitHub client.
+        expect(src.match(/method:\s*["'`](POST|PATCH)["'`]|\?\s*["'`]POST["'`]|["'`]PATCH["'`]/gi)).toEqual(['method:"POST"']);
+        expect(src).toContain('send(endpoint,{method:"POST",redirect:"error"');
+        expect(src).toContain('body:new Uint8Array(0)');
+        expect(src.indexOf("validate(endpoint);")).toBeGreaterThan(0);
+        expect(src.indexOf("validate(endpoint);")).toBeLessThan(src.indexOf("send(endpoint,"));
+        expect(src).not.toMatch(/github/i);
+        continue;
+      }
       if (f !== "github.ts") {
         // No request leaves these files with a write method (the MCP server only checks its own).
         expect(src.match(/method:\s*["'`](POST|PATCH)["'`]|\?\s*["'`]POST["'`]|["'`]PATCH["'`]/gi) ?? [], f).toEqual([]);

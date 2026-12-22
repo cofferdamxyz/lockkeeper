@@ -866,3 +866,10 @@ MCP. Only the OS inbound DevelopmentPanel binding, with a verified human
 Access assertion and an explicit same-origin POST, can record a decision.
 Atomic compare-and-swap rejects a second decision or consumption. No publisher
 or GitHub write authority is added. The controller retains the audit receipt.
+
+An accepted release submission schedules one best-effort, empty Web Push per
+founder browser via waitUntil. Six private endpoint slots in settings are
+separate from the decision row. Only founder OS requests can manage them.
+A delivery failure has no effect on publication or consent. The signed VAPID
+request permits fixed HTTPS providers only, refuses redirects, expires after
+15 minutes and carries no release data. The notification TTL is 90 seconds.
