@@ -9,6 +9,7 @@ export type CiSource = "checks" | "comment";
 export interface LockkeeperConfig {
   /** GitHub organisation (or user) the App is installed on. */
   owner: string;
+  releasePanel?: { origin: string; audience: string; founder: string; submitter: string; pair: string[] };
   /** Optional, reviewed HTTPS destination. Never read from the ledger. */
   brainHost?: string;
   /** Repositories (names, without the owner) the App can see but the index skips. Empty: all of them. */
