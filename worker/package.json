@@ -7,19 +7,25 @@
     "build": "cf build",
     "deploy": "cf deploy",
     "types": "cf workers types",
-    "check": "pnpm run types && tsc --noEmit",
+    "check": "node monitor/build.mjs --check && pnpm run types && tsc --noEmit",
     "test": "vitest run && vitest run -c vitest.node.config.ts",
     "db:migrate:local": "cf d1 migrations apply c0ab35c8-9e4b-4d2e-98ed-b637aecff31b --local",
-    "db:migrate": "cf d1 migrations apply c0ab35c8-9e4b-4d2e-98ed-b637aecff31b"
+    "db:migrate": "cf d1 migrations apply c0ab35c8-9e4b-4d2e-98ed-b637aecff31b",
+    "monitor": "node monitor/build.mjs"
   },
   "dependencies": {
     "hono": "4.13.18",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/kumo": "2.22.0",
     "@cloudflare/vitest-pool-workers": "0.23.0",
+    "@phosphor-icons/react": "2.1.10",
     "cf": "1.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "6.0.3",
+    "vite": "8.3.7",
     "vitest": "^4.1.12",
     "wrangler": "4.173.1"
   }
