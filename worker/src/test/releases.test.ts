@@ -89,10 +89,20 @@ it("isolates founder push, rejects arbitrary origins and removes gone endpoints"
   expect(await notify(env,origin,"test",queue,fake)).toBe(false);
   expect(jobs).toHaveLength(2);
   await expect(pref("test")).rejects.toThrow();
+  let attempts=0;
+  const redirect=(async(url,init)=>{
+    attempts++;
+    // Exercise actual workerd validation before simulating the remote provider.
+    const request=new Request(url,init);
+    expect(request.redirect).toBe("manual");
+    return Response.redirect("https://other.test/",307);
+  }) as typeof fetch;
+  expect(await deliver(env,endpoint,origin,redirect)).toBe("Redirect refused 307");
+  expect(attempts).toBe(1);
   let checked=false;
   await expect(deliver(env,endpoint,origin,(async(url,init)=>{
     expect(url).toBe(endpoint);
-    expect(init?.redirect).toBe("error");
+    expect(new Request(url,init).redirect).toBe("manual");
     expect(init?.body).toHaveLength(0);
     expect(new Headers(init?.headers).get("authorization")).toMatch(/^vapid t=.+, k=B/);
     checked=true;

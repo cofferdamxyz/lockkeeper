@@ -882,3 +882,7 @@ message, approval or release. Both kinds use the same empty transport.
 Keep one last report per kind in settings with time and bounded outcomes,
 never URLs, provider bodies or keys. Provider acceptance alone cannot
 establish that a notification appeared on screen.
+
+Workers accepts manual redirect handling. Reject every 3xx response
+without following it. Exercise the real Request constructor in tests
+so unsupported runtime options fail before a rollout.

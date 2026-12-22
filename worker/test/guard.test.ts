@@ -47,7 +47,8 @@ describe("the Worker", () => {
       if (f === "push.ts") {
         // 0180. Exactly one empty push to the validated provider. No GitHub client.
         expect(src.match(/method:\s*["'`](POST|PATCH)["'`]|\?\s*["'`]POST["'`]|["'`]PATCH["'`]/gi)).toEqual(['method:"POST"']);
-        expect(src).toContain('send(endpoint,{method:"POST",redirect:"error"');
+        expect(src).toContain('send(endpoint,{method:"POST",redirect:"manual"');
+        expect(src).toContain('return "Redirect refused "');
         expect(src).toContain('body:new Uint8Array(0)');
         expect(src.indexOf("validate(endpoint);")).toBeGreaterThan(0);
         expect(src.indexOf("validate(endpoint);")).toBeLessThan(src.indexOf("send(endpoint,"));

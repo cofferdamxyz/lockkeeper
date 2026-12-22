@@ -23,18 +23,19 @@ export async function deliver(env:LockkeeperEnv, endpoint:string, origin:string,
   validate(endpoint);
   let stage="signing";
   try {
-  const key=await crypto.subtle.importKey("jwk",JSON.parse(env.PANEL_VAPID!),
-    {name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
-  const input=part({typ:"JWT",alg:"ES256"})+"."+part({
-    aud:new URL(endpoint).origin, exp:Math.floor(Date.now()/1000)+900, sub:origin
-  });
-  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,enc.encode(input));
-  const token=input+"."+b64(new Uint8Array(signature));
-  stage="network";
-  const response=await send(endpoint,{method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
-    headers:{Authorization:"vapid t="+token+", k="+publicKey(env),TTL:"90",Urgency:"high"},body:new Uint8Array(0)});
-  if(response.status===410 || response.status===404) await remove(env,endpoint);
-  return response.ok ? "Accepted "+response.status : "Rejected "+response.status;
+    const key=await crypto.subtle.importKey("jwk",JSON.parse(env.PANEL_VAPID!),
+      {name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+    const input=part({typ:"JWT",alg:"ES256"})+"."+part({
+      aud:new URL(endpoint).origin, exp:Math.floor(Date.now()/1000)+900, sub:origin
+    });
+    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,enc.encode(input));
+    const token=input+"."+b64(new Uint8Array(signature));
+    stage="network";
+    const response=await send(endpoint,{method:"POST",redirect:"manual",signal:AbortSignal.timeout(5000),
+      headers:{Authorization:"vapid t="+token+", k="+publicKey(env),TTL:"90",Urgency:"high"},body:new Uint8Array(0)});
+    if(response.status>=300 && response.status<400) return "Redirect refused "+response.status;
+    if(response.status===410 || response.status===404) await remove(env,endpoint);
+    return response.ok ? "Accepted "+response.status : "Rejected "+response.status;
   } catch (error) {
     const name=error instanceof Error ? error.name : "";
     return stage+" failed"+(["DataError","TypeError","OperationError","TimeoutError","AbortError","InvalidAccessError"].includes(name)?" ("+name+")":"");
