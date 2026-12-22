@@ -46,8 +46,35 @@ def reserve(root, branch, paths):
     return result
 
 
+# Debian's bashrc sets the window title in PS1. Restore the caption after
+# that sequence without interpolating branch data into shell source.
+WORKTREE_RC = r"""
+source "$HOME/.bashrc"
+PS1+='\[\e]2;${LK_CAPTION}\a\]'
+"""
+
+
 def terminal_name(item):
-    return "lk-" + item["task"][:24]
+    # Same short format as the dispatcher. The full lease label remains authoritative.
+    task = re.sub("[^a-z0-9]+", "-", item["branch"].split("/", 1)[-1].lower()).strip("-") or "task"
+    return "lk-" + task[:20].rstrip("-") + "-" + item["task"][:8]
+
+
+def names(item):
+    return terminal_name(item), "lk-" + item["task"][:24]
+
+
+def lookup(live, item):
+    found = [live[n] for n in names(item) if n in live]
+    if len(found) > 1:
+        raise ValueError("Ambiguous reservation terminals")
+    return found[0] if found else None
+
+
+def caption(root, item):
+    project = re.sub("[^a-zA-Z0-9_-]", "-", root.parent.parent.name).removeprefix("cofferdam-")
+    topic = re.sub("[^a-zA-Z0-9]+", " ", item["branch"].split("/", 1)[-1]).strip()
+    return f"{project[:24].title()} · {topic[:50].title()} · Worktree"
 
 
 def terminals():
@@ -58,7 +85,8 @@ def terminals():
 
 def details(term, root, item):
     data = json.loads(run("herdr-core", "get", term["address"]))
-    if (data.get("state") != "live" or data.get("name") != terminal_name(item)
+    if (data.get("state") != "live" or data.get("name") != term.get("name")
+            or data.get("name") not in names(item) or data.get("address") != term["address"]
             or data.get("labels", {}).get("lockkeeper") != item["task"]
             or Path(data["cwd"]).resolve() != root.resolve()):
         raise ValueError("Core terminal does not match this worktree and reservation")
@@ -69,13 +97,18 @@ def open_tree(root):
     print("Worktree", root, flush=True)
     item, _ = current(root)
     name = terminal_name(item)
-    term = terminals().get(name)
+    term = lookup(terminals(), item)
     if term:
         details(term, root, item)
+        name = term["name"]
     else:
+        title = caption(root, item)
         term = json.loads(run("herdr-core", "run", "--bg", "--no-parent", "--no-notify",
                               "--name", name, "--label", "lockkeeper=" + item["task"],
-                              "--cwd", str(root)))
+                              "--label", "caption=" + title, "--cwd", str(root),
+                              "--", "/bin/bash", "-c",
+                              'export LK_CAPTION="$1"; exec /bin/bash --rcfile <(printf %s "$2") -i',
+                              "lockkeeper", title, WORKTREE_RC))
     print("Herdr Core", term["address"], name)
 
 
@@ -139,7 +172,7 @@ def status(root):
         if not path:
             continue
         item["worktree"] = str(path)
-        term = live.get(terminal_name(item))
+        term = lookup(live, item)
         if term:
             data = details(term, path, item)
             item["terminal"] = term["address"]
@@ -186,7 +219,7 @@ def pulse(root):
         item = due.get(branch)
         if not item:
             continue
-        term = live.get(terminal_name(item))
+        term = lookup(live, item)
         if not term or term.get("status") != "working":
             continue
         data = details(term, path, item)
@@ -409,6 +442,8 @@ def main():
     global config, repo
     if sys.argv[1:2] == ["handoff"]:
         driver = Path(__file__).resolve().with_name("handoff.py")
+        if Path(__file__).resolve() == Path("/usr/local/bin/lockkeeper"):
+            driver = Path("/usr/local/lib/cofferdam-shipyard/handoff.py")
         os.execv(sys.executable, [sys.executable, "-I", str(driver), *sys.argv[2:]])
     if sys.argv[1:2] == ["models"]:
         driver = Path.home() / ".local/bin/shipyard-lateral"

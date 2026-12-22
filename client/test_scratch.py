@@ -68,6 +68,8 @@ class Scratch(unittest.TestCase):
         self.collect()
         self.assertTrue(self.leaf.exists())
         os.utime(self.marker,(0,0))
+        self.collect({"lk-a-"+self.task[:8]:{}})
+        self.assertTrue(self.leaf.exists())
         self.collect({"lk-"+self.task[:24]:{}})
         self.assertTrue(self.leaf.exists())
         self.snapshot["tasks"]=[dict(branch=self.branch,task="new")]

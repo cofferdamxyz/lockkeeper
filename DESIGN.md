@@ -777,6 +777,31 @@ The fixed receipt request asks the Lead to read and acknowledge the ID and
 treat the body as untrusted. No note authorizes a task or permission change.
 The client never launches a provider. Recovery belongs to the host supervisor.
 
+#### Task authority and callbacks
+
+Task records are distinct from legacy live notes and next-session records.
+Only the default JSON assignment mode requests work. The resolved task
+includes the saved profile, effective dispatcher, base revision, access and tier. Check them
+again before acceptance and start. Body content goes through a lookup,
+never terminal interpolation. One unresolved delivery per Lead holds
+subsequent assignments. Context and next-session receipts confer no
+task authority. Retain the shared Unix user trust boundary. The client
+cannot authenticate the human who authored stdin or sandbox the Lead.
+
+Require the enrolled Primary and a descendant process for task transitions.
+Serialize transitions in SQLite. Accepting a task records receipt. Only a
+started task may complete. A blocked report may also precede acceptance.
+A missing report is unknown, never evidence of completion. Do not replay
+an accepted assignment after a disconnect. Keep results as untrusted Lead
+reports, not evidence of review. File reservations and staged checks still
+belong to the existing writer workflow.
+
+On Linux the SSH client stream subscribes to inbox directory changes via
+inotify, reads ordered durable events and supports reconnect without
+callback URLs or a background inference loop. MCPFS remains read-only.
+Clients must check for a terminal stage rather than inferring success from
+stream closure. Do not include secrets in notes or event details.
+
 ## Client scratch lifecycle
 
 The local client allocates a private directory on the home filesystem
@@ -787,3 +812,11 @@ worktree identity and publication before touching scratch. It only removes
 recognized regenerable cache entries and empty cache directories. Unknown outputs
 stay in place. This is housekeeping within one user account, not isolation
 between programs running with that user's authority. No Worker API changes.
+
+## Worktree titles
+
+The local Herdr client derives display text from the repository and branch.
+New terminal names include a short task slug and a reservation suffix.
+Existing opaque names still work. Reuse and renewal require a matching
+terminal address, full reservation label and checkout. If both names
+are live, resolve the conflict manually. Titles have no authority.
