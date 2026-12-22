@@ -1,4 +1,4 @@
-import { notify, preferences, publicKey } from "./push";
+import { notify, preferences, publicKey, reports } from "./push";
 import { WorkerEntrypoint, waitUntil } from "cloudflare:workers";
 import { z } from "zod";
 import config, { type LockkeeperConfig } from "../../lockkeeper.config";
@@ -43,7 +43,7 @@ export async function releaseTool(env:LockkeeperEnv, who:Identity, name:string, 
       WHERE (json_extract(settings.value,'$.record.expires')<=unixepoch() OR json_extract(settings.value,'$.state')='consumed')
       AND json_extract(settings.value,'$.record.id')<>?`).bind(key,JSON.stringify(row),record.id).run();
     if(q.meta.changes!==1) throw Error("busy or duplicate");
-    if(env.PANEL_VAPID) waitUntil(notify(env,policy.origin).catch(()=>{}));
+    if(env.PANEL_VAPID) waitUntil(notify(env,policy.origin).catch(()=>console.warn("Panel notification scheduling failed")));
     return {fingerprint,state:"pending"};
   }
   const old=await getSetting(env,key);
@@ -59,7 +59,7 @@ export async function browser(env:LockkeeperEnv, req:Request, policy:Policy) {
   const row:Row=old && JSON.parse(old);
   const live=row && row.record.expires>now();
   if(req.method==="GET") return Response.json({
-    pushKey: publicKey(env), row: live ? row : null, polledAt:await getSetting(env,"polled_at"),
+    reports: await reports(env).catch(()=>[]), pushKey: publicKey(env), row: live ? row : null, polledAt:await getSetting(env,"polled_at"),
     claims:(await activeClaims(env,new Date().toISOString())).length,
   });
   if(!live || row.state!=="pending" || req.method!=="POST" ||

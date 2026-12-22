@@ -54,7 +54,7 @@ it("requires a signed OS human assertion for the founder", async () => {
   resetAccessKeys();
 });
 
-import {deliver,preferences,publicKey} from "../push";
+import {deliver,preferences,publicKey,notify,reports} from "../push";
 it("isolates founder push, rejects arbitrary origins and removes gone endpoints",async()=>{
   const env=await testEnv();
   await resetDb(env);
@@ -73,15 +73,41 @@ it("isolates founder push, rejects arbitrary origins and removes gone endpoints"
   expect(await pref("on")).toEqual({enabled:true});
   expect(await pref("on")).toEqual({enabled:true});
   await expect(pref("approve")).rejects.toThrow();
+  const jobs:Promise<void>[]=[];
+  const queue=(job:Promise<void>)=>jobs.push(job);
+  const fake=(async()=>new Response(null,{status:201})) as typeof fetch;
+  await notify(env,origin,"release",queue,fake);
+  await Promise.all(jobs);
+  expect((await reports(env))[0].results).toEqual(["Accepted 201"]);
+  const failure=(async()=>{throw new TypeError(endpoint);}) as typeof fetch;
+  await notify(env,origin,"release",queue,failure);
+  await Promise.all(jobs);
+  const log=await reports(env);
+  expect(log[0].results).toEqual(["network failed (TypeError)"]);
+  expect(JSON.stringify(log)).not.toContain(endpoint);
+  await env.DB.prepare("INSERT INTO settings(key,value) VALUES (?,?)").bind("panel-report-test",JSON.stringify({at:Date.now()})).run();
+  expect(await notify(env,origin,"test",queue,fake)).toBe(false);
+  expect(jobs).toHaveLength(2);
+  await expect(pref("test")).rejects.toThrow();
+  let attempts=0;
+  const redirect=(async(url,init)=>{
+    attempts++;
+    // Exercise actual workerd validation before simulating the remote provider.
+    const request=new Request(url,init);
+    expect(request.redirect).toBe("manual");
+    return Response.redirect("https://other.test/",307);
+  }) as typeof fetch;
+  expect(await deliver(env,endpoint,origin,redirect)).toBe("Redirect refused 307");
+  expect(attempts).toBe(1);
   let checked=false;
   await expect(deliver(env,endpoint,origin,(async(url,init)=>{
     expect(url).toBe(endpoint);
-    expect(init?.redirect).toBe("error");
+    expect(new Request(url,init).redirect).toBe("manual");
     expect(init?.body).toHaveLength(0);
     expect(new Headers(init?.headers).get("authorization")).toMatch(/^vapid t=.+, k=B/);
     checked=true;
     return new Response(null,{status:410});
-  }) as typeof fetch)).rejects.toThrow("push declined");
+  }) as typeof fetch)).resolves.toBe("Rejected 410");
   expect(checked).toBe(true);
   expect(await pref("status")).toEqual({enabled:false});
   await pref("on");
