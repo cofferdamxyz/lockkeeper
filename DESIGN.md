@@ -348,6 +348,13 @@ after a push. Example settings and MCP config sit beside it.
 
 ### The monitor
 
+Vite renders a fixed React and Kumo layout at build time. The reviewed
+worker/monitor sources produce worker/src/monitorShell.ts. A single pass
+fills named slots with escaped data and the existing table renderers.
+The build never sees the ledger. The browser receives no executable code.
+Two counters summarize branches with shared files and PR branches with
+failed CI in the filtered poll. They confer no landing authority.
+
 `GET /`, one page for a person (`worker/src/monitor.ts`): how many
 repositories, branches, open pull requests and claims there are; the
 landing queue per repository, each pull request with its CI, its verdict,

@@ -78,7 +78,7 @@ describe("the monitor page", () => {
   it("shows the queue, what is in flight, Clef's decisions and the repositories", async () => {
     const { env } = await world();
     const html = renderMonitor(await monitorData(env, who));
-    for (const heading of ["Landing queue", "In flight", "Landed recently", "Clef's decisions", "Repositories"]) expect(html).toContain(`<h2>${heading}</h2>`);
+    for (const heading of ["Landing queue", "In flight", "Landed recently", "Clef&#x27;s decisions", "Repositories"]) expect(html).toContain(`<h2>${heading}</h2>`);
     expect(html).toContain("Rate limit the relay");
     expect(html).toContain('href="https://github.com/cofferdamxyz/cofferdam-api/pull/7"');
     expect(html).toContain("claude/limits");
@@ -105,11 +105,22 @@ describe("the monitor page", () => {
     const { tags, attrs, hrefs } = await parsed(html);
     const knownTags = "html head meta title link style body main div svg polygon h1 h2 h3 p ul ol li b span nav a section article header code time dl dt dd details summary table thead tbody tr th td footer".split(" ");
     for (const t of tags) expect(knownTags, `<${t}>`).toContain(t);
-    const knownAttrs = "lang charset name content http-equiv rel href class viewbox role aria-label aria-current points title datetime".split(" ");
+    const knownAttrs = "lang charset name content http-equiv rel href class viewbox role aria-label aria-current points title datetime data-kumo-component".split(" ");
     for (const a of attrs) expect(knownAttrs, a).toContain(a);
     expect([...attrs].filter((a) => a.startsWith("on"))).toEqual([]);
     for (const href of hrefs) expect(href).toMatch(/^(https:\/\/github\.com\/[^/]|\/(\?repo=[A-Za-z0-9._%-]+)?$|data:image\/svg\+xml,)/);
     expect(hrefs.filter((x) => x.startsWith("data:"))).toHaveLength(1); // the icon, and nothing else
+  });
+
+  it("renders all five Kumo sections once and keeps slot-like identity text literal", async () => {
+    const { env } = await world();
+    const html = renderMonitor(await monitorData(env, { ...who, who: "@@queue@@ $&" }));
+    expect(html).toContain("Signed in as @@queue@@ $&amp;.");
+    expect(html.match(/class="[^"]*panel-head"/g)).toHaveLength(5);
+    expect(html).toContain('data-kumo-component="Badge"');
+    expect(html).toContain("Branches sharing files");
+    expect(html).toContain("PRs with failing CI");
+    expect(html).not.toMatch(/<script|<form|<iframe|<img/i);
   });
 
   it("links only to GitHub", () => {

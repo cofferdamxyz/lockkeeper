@@ -1,3 +1,4 @@
+import { monitorCSS, monitorShell } from "./monitorShell";
 import config, { type LockkeeperConfig } from "../../lockkeeper.config";
 import type { Identity } from "./access";
 import type { LandingEntry } from "./advice";
@@ -271,46 +272,7 @@ const MARK = `<svg class="mark" viewBox="0 0 1024 1024" role="img" aria-label="L
 const CSS = `
 @font-face{font-family:"Geist";src:url(/monitor/geist.woff2?v=${GEIST_WOFF2.length}) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/monitor/geist-mono.woff2?v=${GEIST_MONO_WOFF2.length}) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:dark light;--bg:#000;--fg:#fff;--muted:#b0b4ba;--muted-2:#6c7079;--card:#101113;--surface:#141518;--border:#2a2d32;--control:#6c7079;--proof:#3c8aff;--ok:#7ce3a2;--wait:#ffc857;--bad:#ff8b7a;
---sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
-@media (prefers-color-scheme:light){:root{--bg:#fff;--fg:#1a1a1a;--muted:#595959;--muted-2:#8a8a8a;--card:#fff;--surface:#f0f0f3;--border:#e2e2e6;--control:#8a8a8a;--proof:#0000ff;--ok:#1a8c4a;--wait:#b8860b;--bad:#cc2818}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.5 var(--sans);font-feature-settings:"tnum"}
-main{max-width:1180px;margin:0 auto;padding:28px 20px 64px}
-a{color:inherit;text-decoration:underline;text-decoration-color:var(--control);text-underline-offset:3px}a:hover{text-decoration-color:var(--fg)}
-a:focus-visible,summary:focus-visible{outline:2px solid var(--proof);outline-offset:2px;border-radius:4px}
-code{font:500 13px/1.4 var(--mono);overflow-wrap:anywhere}
-.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.mark{width:30px;height:30px;fill:currentColor;flex:none}
-.top h1{font:700 22px/1 var(--sans);letter-spacing:-0.03em;margin:0}.top p{margin:0 0 0 auto;color:var(--muted);font:500 13px/1.4 var(--mono);text-align:right}
-.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:22px 0 0;padding:0;list-style:none}
-.stats li{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 16px}.stats b{display:block;font:700 28px/1.1 var(--sans);letter-spacing:-0.02em}.stats span{color:var(--muted);font-size:13px}
-.note{margin:14px 0 0;padding:12px 16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--muted)}.note b{color:var(--fg);font-weight:600}
-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
-nav a{text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:5px 12px;font:500 13px/1.4 var(--sans);color:var(--muted)}nav a[aria-current]{border-color:var(--fg);color:var(--fg)}
-section{margin-top:40px}h2{font:700 20px/1.2 var(--sans);letter-spacing:-0.02em;margin:0}h2+p{margin:4px 0 14px;color:var(--muted)}
-.card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px 18px;margin-top:10px}
-.card header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.card h3{font:600 16px/1.3 var(--mono);margin:0}.card header p{margin:0;color:var(--muted);font-size:13px}
-.sub{font:600 15px/1.3 var(--sans);margin:22px 0 0}
-.queue{list-style:none;margin:10px 0 0;padding:0}
-.q{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 14px;padding:14px 0;border-top:1px solid var(--border)}
-.pos{font:700 26px/1 var(--sans);letter-spacing:-0.02em;color:var(--muted)}.q:first-child .pos{color:var(--fg)}
-.t{font-weight:600;overflow-wrap:anywhere}.pr{font-family:var(--mono);font-weight:500}.m{color:var(--muted);font-size:13px;margin-top:2px}
-.why{margin:6px 0 0;color:var(--muted);font-size:13px}.why summary{cursor:pointer;width:fit-content;font:500 12.5px/1.6 var(--sans)}.why ul{margin:4px 0 0;padding:0 0 0 18px}.why li{margin:1px 0;overflow-wrap:anywhere}
-.state{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start}
-.clef{display:flex;gap:4px 18px;flex-wrap:wrap;margin:6px 0 0}.clef div{display:flex;gap:6px;align-items:baseline}
-.clef dt{color:var(--muted-2);font:500 12px/1.4 var(--mono)}.clef dd{margin:0;font:500 13px/1.4 var(--mono);color:var(--muted)}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font:500 12.5px/1.5 var(--sans);white-space:nowrap}
-.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--control)}
-.chip.ok::before{background:var(--ok)}.chip.bad::before{background:var(--bad)}.chip.wait::before{background:var(--wait)}.chip.proof{border-color:var(--proof)}.chip.proof::before{background:var(--proof)}.chip.mute{color:var(--muted)}
-.tag{border:1px solid var(--border);border-radius:8px;padding:0 6px;font:500 11.5px/1.6 var(--mono);color:var(--muted);white-space:nowrap}
-.muted{color:var(--muted)}.empty{color:var(--muted);margin:10px 0 0}
-.scroll{overflow-x:auto;margin-top:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}
-th{text-align:left;font:500 12px/1.4 var(--mono);color:var(--muted-2);padding:8px 14px 8px 0;white-space:nowrap;border-bottom:1px solid var(--border)}
-td{padding:9px 14px 9px 0;border-bottom:1px solid var(--border);vertical-align:top}tr:last-child td{border-bottom:0}.n{text-align:right;white-space:nowrap;font-family:var(--mono)}
-.claims,.commits{list-style:none;margin:10px 0 0;padding:0}.claims li,.commits li{padding:7px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}.commits li:first-child{border-top:0}
-footer{margin-top:44px;color:var(--muted-2);font-size:13px}
-@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.q{grid-template-columns:34px minmax(0,1fr)}.state{grid-column:2;justify-content:flex-start}.top p{margin-left:0;text-align:left;width:100%}}
-`;
+${monitorCSS}`;
 
 export function renderMonitor(d: MonitorData): string {
   const repos = d.present.repos;
@@ -328,6 +290,20 @@ export function renderMonitor(d: MonitorData): string {
   const chips =
     `<a href="/"${d.only ? "" : ' aria-current="page"'}>All</a>` +
     [...new Set([...withWork, ...repos.map((r) => r.repo)])].map((r) => `<a href="/?repo=${encodeURIComponent(short(r))}"${d.only === r ? ' aria-current="page"' : ""}>${h(short(r))}</a>`).join("");
+  const failed = repos.reduce((n, r) => n + r.branches.filter(b => b.pr && b.ci === "fail").length, 0);
+  const shared = repos.reduce((n, r) => n + r.branches.filter(b => b.overlaps.length > 0).length, 0);
+  const body = monitorShell({
+    mark: MARK,
+    poll: when(d.present.polledAt, d.now),
+    advice: when(d.present.advisedAt, d.now),
+    stats: [stat(d.only ? 1 : d.repos.length, d.only ? "repository shown" : "repositories"),
+      stat(branches, "branches in flight"), stat(open, "open pull requests"),
+      stat(claims, "claims"), stat(eligible, "could land unattended")].join(""),
+    notes, filters: chips,
+    attention: `<span>PRs with failing CI <b>${failed}</b></span><span>Branches sharing files <b>${shared}</b></span>`,
+    queue: queue(d), flight: inFlight(d), landed: landed(d), hours: h(config.recentHours),
+    decisions: decisions(d), repositories: repositories(d), identity: h(d.who.who),
+  });
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -340,18 +316,7 @@ export function renderMonitor(d: MonitorData): string {
 <style>${CSS}</style>
 </head>
 <body>
-<main>
-<div class="top">${MARK}<h1>Lockkeeper</h1><p>polled ${when(d.present.polledAt, d.now)} · advised ${when(d.present.advisedAt, d.now)}</p></div>
-<ul class="stats">${stat(d.only ? 1 : d.repos.length, d.only ? "repository shown" : "repositories")}${stat(branches, "branches in flight")}${stat(open, "open pull requests")}${stat(claims, "claims")}${stat(eligible, "could land unattended")}</ul>
-${notes}
-<nav aria-label="Repository">${chips}</nav>
-<section><h2>Landing queue</h2><p>The order to land the open pull requests in, as Clef and the rules advise. Advice only: a person lands each one.</p>${queue(d)}</section>
-<section><h2>In flight</h2><p>Branches ahead of the default branch, open pull requests, and claims for work not pushed yet.</p>${inFlight(d)}</section>
-<section><h2>Landed recently</h2><p>What moved into a default branch in the last ${config.recentHours} hours.</p>${landed(d)}</section>
-<section><h2>Clef's decisions</h2><p>Each time Clef was asked about a repository's open pull requests, newest first.</p>${decisions(d)}</section>
-<section><h2>Repositories</h2><p>Every repository Lockkeeper can see.</p>${repositories(d)}</section>
-<footer>Signed in as ${h(d.who.who)}. This page reloads every minute and changes nothing. Awareness, not a lock: main always wins and branches rebase onto it.</footer>
-</main>
+${body}
 </body>
 </html>`;
 }

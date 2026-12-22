@@ -534,3 +534,13 @@ are live, resolve the conflict manually. Titles have no authority.
 
 The system client loads scratch.py and handoff.py from the root-owned
 /usr/local/lib/cofferdam-shipyard directory. Run as the developer.
+
+## Building the monitor
+
+Edit the React layout and semantic theme in worker/monitor. Run
+`pnpm --filter worker monitor` and commit worker/src/monitorShell.ts
+alongside its sources. `pnpm check` verifies reproducibility. Vite and
+Kumo are build dependencies only. The Worker fills a static shell at
+request time behind Access. Keep all ledger content out of the build.
+For rollback revert the layout, generated module and dependency pins
+together. No new routes, storage, asset bindings or migrations are needed.
