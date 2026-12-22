@@ -787,3 +787,11 @@ worktree identity and publication before touching scratch. It only removes
 recognized regenerable cache entries and empty cache directories. Unknown outputs
 stay in place. This is housekeeping within one user account, not isolation
 between programs running with that user's authority. No Worker API changes.
+
+## Worktree titles
+
+The local Herdr client derives display text from the repository and branch.
+New terminal names include a short task slug and a reservation suffix.
+Existing opaque names still work. Reuse and renewal require a matching
+terminal address, full reservation label and checkout. If both names
+are live, resolve the conflict manually. Titles have no authority.

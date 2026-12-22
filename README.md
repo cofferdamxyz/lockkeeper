@@ -469,3 +469,11 @@ Install client/scratch.py alongside the user client. In a reserved worktree,
 `lockkeeper release`, run `lockkeeper scratch-gc` periodically from the
 primary checkout for that repository. A five-minute grace period applies.
 Unknown files and unpublished or occupied work are retained. See DESIGN.md.
+
+## Worktree titles
+
+The local Herdr client derives display text from the repository and branch.
+New terminal names include a short task slug and a reservation suffix.
+Existing opaque names still work. Reuse and renewal require a matching
+terminal address, full reservation label and checkout. If both names
+are live, resolve the conflict manually. Titles have no authority.
