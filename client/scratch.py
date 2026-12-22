@@ -165,6 +165,8 @@ def collect(repo, snapshot, live, origin):
             if (owner != repo or not BRANCH.fullmatch(branch)
                     or time.time()-marker.stat().st_mtime < GRACE
                     or "lk-"+task[:24] in live
+                    # A short suffix collision can only defer cleanup.
+                    or any(n.startswith("lk-") and n.endswith("-"+task[:8]) for n in live)
                     or any(t["task"] == task or t["branch"] == branch for t in snapshot["tasks"])):
                 continue
             tree = Path.home()/"Development/worktrees"/repo/branch

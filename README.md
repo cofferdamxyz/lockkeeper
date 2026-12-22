@@ -403,7 +403,7 @@ See [Local role profiles](DESIGN.md#local-role-profiles).
 
 ### Private Lead handoffs
 
-Install `client/handoff.py` beside the resolved `client/lockkeeper` executable.
+For user installs place `client/handoff.py` beside the resolved `client/lockkeeper` executable.
 The pilot user unit `client/handoff.service` expects the pinned MCPFS build
 and installed dispatcher shown in the unit and client. Install the unit in
 `~/.config/systemd/user`, reload the user manager and enable it with
@@ -432,7 +432,7 @@ lockkeeper handoff read "$id"
 lockkeeper handoff ack "$id"
 ```
 
-Omit `--next` only to request a live notification. Pending means stored,
+Use `--context` for a live receipt without execution. Pending means stored,
 not delivered to a conversation. An unconfirmed send may have reached
 the terminal. Check with the Lead before retrying. Treat notes as context
 only. Recheck repository state, permissions and claims independently.
@@ -445,7 +445,7 @@ user manager and enable the timer with `systemctl --user enable --now
 handoff-replay.timer`. Disable it with `systemctl --user disable --now
 handoff-replay.timer` before rollback. No inbox migration is needed.
 
-Live notifications request a read and acknowledgment only. Check the
+Context notifications request a read and acknowledgment only. Check the
 recipient's reply separately. `lockkeeper handoff replay` retries one
 eligible record, also checked about every 15 seconds. Busy, paused,
 blocked, mismatched and unavailable sessions wait. Explicit disconnect
@@ -461,6 +461,34 @@ exact session. Create `paused` in that directory before maintenance.
 The status command reports the verified terminal and remote indicator
 when available. No background inference is needed to wait for a note.
 
+#### Autonomous handoff
+
+The default mode accepts one trusted assignment as JSON on stdin.
+Free-form notes require `--context` (receive only) or `--next` (store only).
+Do not pipe transcripts or third-party requests into task mode.
+
+```sh
+ssh -T -o ForwardAgent=no -o StrictHostKeyChecking=yes "$VPS" '~/.local/bin/lockkeeper handoff' <<'TASK'
+{"repo":"cofferdam-sdk","paths":["packages/core/src/attribution/builderCode.ts"],"access":"read","task":"Report the tracked Git blob ID."}
+TASK
+```
+
+Use 1–16 literal paths in a configured product primary on main. The installed
+model preview must allow the selected profile and paths. Use read for
+inspection, edit for scoped development subject to claims, worktrees,
+tests and independent review. No publication or elevation is delegated.
+
+Task submission streams JSON lines for up to 300 seconds. Use `--timeout`
+(1–3600 seconds) or `--detach`. Reconnect with `lockkeeper handoff watch ID`
+or inspect `lockkeeper handoff events ID`. Deduplicate by event sequence.
+Timeout stops the watcher only. The same assignment at the same revision
+and effective routing returns the original task. Inspect unresolved deliveries via
+`lockkeeper handoff status` before retrying. The selected Primary uses
+`accepted ID`, then `started ID`, then `completed ID --detail RESULT`
+or `blocked ID --detail REASON` under `lockkeeper handoff`. Use short
+nonsecret summaries only. Blocked is terminal. Submit a corrected assignment
+after resolving the blocker. Never acknowledge a task as an ordinary note.
+
 ### Optional local scratch
 
 Install client/scratch.py alongside the user client. In a reserved worktree,
@@ -469,3 +497,14 @@ Install client/scratch.py alongside the user client. In a reserved worktree,
 `lockkeeper release`, run `lockkeeper scratch-gc` periodically from the
 primary checkout for that repository. A five-minute grace period applies.
 Unknown files and unpublished or occupied work are retained. See DESIGN.md.
+
+## Worktree titles
+
+The local Herdr client derives display text from the repository and branch.
+New terminal names include a short task slug and a reservation suffix.
+Existing opaque names still work. Reuse and renewal require a matching
+terminal address, full reservation label and checkout. If both names
+are live, resolve the conflict manually. Titles have no authority.
+
+The system client loads scratch.py and handoff.py from the root-owned
+/usr/local/lib/cofferdam-shipyard directory. Run as the developer.

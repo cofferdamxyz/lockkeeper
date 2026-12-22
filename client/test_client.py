@@ -22,6 +22,22 @@ class Client(unittest.TestCase):
         self.assertIn("lockkeeper=id", run.call_args_list[1].args)
 
 
+    def test_title_identity(self):
+        c = self.client
+        row = dict(branch="codex/OT2.Peer_auth", task="1234567890abcdef" * 2)
+        name = c["terminal_name"](row)
+        self.assertEqual(name, "lk-ot2-peer-auth-12345678")
+        self.assertLessEqual(len(c["terminal_name"](dict(row, branch="codex/"+"x"*100))), 32)
+        old = "lk-" + row["task"][:24]
+        self.assertEqual(c["lookup"]({old: {"name":old}}, row)["name"], old)
+        with self.assertRaises(ValueError):
+            c["lookup"]({name:1, old:2}, row)
+        bad = dict(state="live", address="t1", name=name, cwd="/tree",
+                   labels={"lockkeeper":row["task"][:8]+"bad"})
+        with patch.dict(self.env, run=Mock(return_value=json.dumps(bad))):
+            with self.assertRaises(ValueError):
+                c["details"](bad, Path("/tree"), row)
+
     def test_setup_failure_releases_only_new_task(self):
         run = Mock(side_effect=["", "base", OSError()])
         request = Mock(return_value={"task": "new"})
@@ -62,7 +78,7 @@ class Client(unittest.TestCase):
         with patch.dict(self.env, run=run):
             self.assertEqual(self.client["terminals"](), {})
             with self.assertRaises(ValueError):
-                self.client["details"](term, Path("/tree"), dict(task="id"))
+                self.client["details"](term, Path("/tree"), dict(task="id", branch="dev/task"))
 
 
     def test_current_generation_and_expiry(self):
