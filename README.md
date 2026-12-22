@@ -546,3 +546,6 @@ For rollback revert the layout, generated module and dependency pins
 together. No new routes, storage, asset bindings or migrations are needed.
 
 The optional DevelopmentPanel entrypoint records one founder decision. See DESIGN.md. It has no public route and never deploys.
+
+Store the optional PANEL_VAPID P-256 private JWK as a Worker secret only.
+Rotation requires browser re-enrollment. The public key alone reaches OS.

@@ -53,3 +53,37 @@ it("requires a signed OS human assertion for the founder", async () => {
     await expect(verify(bad)).rejects.toThrow();
   resetAccessKeys();
 });
+
+import {deliver,preferences,publicKey} from "../push";
+it("isolates founder push, rejects arbitrary origins and removes gone endpoints",async()=>{
+  const env=await testEnv();
+  await resetDb(env);
+  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]) as CryptoKeyPair;
+  env.PANEL_VAPID=JSON.stringify(await crypto.subtle.exportKey("jwk",pair.privateKey));
+  expect(publicKey(env)).toHaveLength(87);
+  const origin="https://os.test";
+  const endpoint="https://fcm.googleapis.com/fcm/send/0123456789abcdef:abc";
+  const pref=async(action:string,url=endpoint,site=origin)=>
+    (await preferences(env,new Request(origin,{method:"POST",headers:{origin:site,
+      "sec-fetch-site":"same-origin","content-type":"application/json","x-panel-alerts":"1"},
+      body:JSON.stringify({action,endpoint:url})}),origin)).json();
+  await expect(pref("on",endpoint,"https://other.test")).rejects.toThrow();
+  for(const bad of ["http://localhost/","https://fcm.googleapis.com.evil.test/fcm/send/0123456789abcdef",endpoint+"?x"])
+    await expect(pref("on",bad)).rejects.toThrow();
+  expect(await pref("on")).toEqual({enabled:true});
+  expect(await pref("on")).toEqual({enabled:true});
+  await expect(pref("approve")).rejects.toThrow();
+  let checked=false;
+  await expect(deliver(env,endpoint,origin,(async(url,init)=>{
+    expect(url).toBe(endpoint);
+    expect(init?.redirect).toBe("error");
+    expect(init?.body).toHaveLength(0);
+    expect(new Headers(init?.headers).get("authorization")).toMatch(/^vapid t=.+, k=B/);
+    checked=true;
+    return new Response(null,{status:410});
+  }) as typeof fetch)).rejects.toThrow("push declined");
+  expect(checked).toBe(true);
+  expect(await pref("status")).toEqual({enabled:false});
+  await pref("on");
+  expect(await pref("off")).toEqual({enabled:false});
+});
