@@ -460,3 +460,12 @@ use the same name suffixed with `-codex` or `-gemini`. Keep the UUID in
 exact session. Create `paused` in that directory before maintenance.
 The status command reports the verified terminal and remote indicator
 when available. No background inference is needed to wait for a note.
+
+### Optional local scratch
+
+Install client/scratch.py alongside the user client. In a reserved worktree,
+`lockkeeper scratch` prints the private disk scratch path. Use
+`lockkeeper scratch-shared` for the unmanaged fallback. After a successful
+`lockkeeper release`, run `lockkeeper scratch-gc` periodically from the
+primary checkout for that repository. A five-minute grace period applies.
+Unknown files and unpublished or occupied work are retained. See DESIGN.md.

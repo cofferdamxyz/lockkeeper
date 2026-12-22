@@ -776,3 +776,14 @@ timeout requires inspection. Acknowledgment and notification are separate.
 The fixed receipt request asks the Lead to read and acknowledge the ID and
 treat the body as untrusted. No note authorizes a task or permission change.
 The client never launches a provider. Recovery belongs to the host supervisor.
+
+## Client scratch lifecycle
+
+The local client allocates a private directory on the home filesystem
+per verified 32-hex gateway receipt. Only a successful explicit release
+queues cleanup. Expiry, failure and missing receipts never imply consent.
+A periodic user process checks the ledger, Core terminals, process references,
+worktree identity and publication before touching scratch. It only removes
+recognized regenerable cache entries and empty cache directories. Unknown outputs
+stay in place. This is housekeeping within one user account, not isolation
+between programs running with that user's authority. No Worker API changes.
