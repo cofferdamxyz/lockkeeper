@@ -344,6 +344,32 @@ sandbox, merged through a Clef-ordered Workflow, and drew the work as a
 `competition-runner-final` is its last commit, with its own README and
 design document.
 
+### Optional Codex Remote callbacks
+
+On Linux with Node 24.22 and a frozen pnpm install, run the adapter from
+the Lead's project directory. Set LOCKKEEPER to the absolute path of a
+trusted Lockkeeper checkout and LEAD to the chosen root thread UUID.
+
+```sh
+install -d -m 700 "$HOME/.local/state/lockkeeper/codex-callbacks"
+systemd-run --user --collect --working-directory="$PWD" \
+  -p UMask=0077 -p NoNewPrivileges=yes -p ProtectSystem=strict \
+  -p ReadWritePaths="$HOME/.local/state/lockkeeper/codex-callbacks" \
+  -p RestrictAddressFamilies=AF_UNIX \
+  "$(command -v node)" "$LOCKKEEPER/client/codex-callbacks.mjs" "$LEAD" 600
+```
+
+Choose 10–3600 seconds. The adapter uses the signed-in user's local
+Codex daemon and experimental protocol. It observes active turns of
+this Lead during that window, including two levels of same-project
+children. A failed or interrupted child can produce a visible user
+message marked [Lockkeeper callback]. Treat it as machine status only.
+A declined command can also result from interruption during approval.
+The adapter never answers prompts. It stops on socket disconnect.
+Check the transient unit journal and receipts before restarting.
+A receipt without a matching .accepted file requires manual verification
+in the Lead conversation. Never infer permission from a callback.
+
 ### Optional Herdr client
 
 On a Linux host with Python 3.9+, Git, herdr-core on PATH and a compatible local

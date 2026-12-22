@@ -5,9 +5,12 @@
   "engines": {
     "node": "^24.22.0"
   },
+  "dependencies": {
+    "ws": "8.23.1"
+  },
   "scripts": {
     "check": "pnpm -r check",
-    "test": "pnpm -r test && node --test claude-code/hooks/lockkeeper.test.mjs claude-code/mcp-stdio.test.mjs",
+    "test": "pnpm -r test && node --test client/codex-callbacks.test.mjs claude-code/hooks/lockkeeper.test.mjs claude-code/mcp-stdio.test.mjs",
     "deploy": "pnpm --filter worker deploy",
     "dev": "pnpm --filter worker dev",
     "db:migrate": "pnpm --filter worker db:migrate"
