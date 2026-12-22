@@ -28,6 +28,7 @@ export type { CiSource, LockkeeperConfig } from "./worker/src/config";
 // Issues: the dispatch routine pushes `claude/<issue>-<slug>`, and the issues live in `cofferdam`.
 export default defineConfig({
   owner: "cofferdamxyz",
+  brainHost: "brain.cofferdam.ai",
   exclude: ["cofferdam-prover"],
   sensitive: [
     "cofferdam-api/src/env.ts",

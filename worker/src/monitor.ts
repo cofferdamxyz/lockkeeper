@@ -17,7 +17,7 @@ import { getDecisions, getOutcomes, getRepos, getSetting, recentMainMoves, type 
  * The page is rendered here, as text, with no script: every string a pull request chose (a
  * title, a branch name, a file name, a commit message, a claim's goal) passes through `h`, a
  * number is written only where its type was checked on the way in, and a link leads to GitHub or
- * to the page itself, so the content policy can forbid scripts outright.
+ * to the page itself or the configured dashboard, so the content policy can forbid scripts outright.
  */
 
 export interface MonitorData {
@@ -274,7 +274,11 @@ const CSS = `
 @font-face{font-family:"Geist Mono";src:url(/monitor/geist-mono.woff2?v=${GEIST_MONO_WOFF2.length}) format("woff2");font-weight:100 900;font-display:swap}
 ${monitorCSS}`;
 
-export function renderMonitor(d: MonitorData): string {
+export function renderMonitor(d: MonitorData, host = config.brainHost): string {
+  const navigation = d.who.kind === "person" && host && host.length <= 253 &&
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)
+    ? `<nav class="switcher" aria-label="Engineering"><a href="/" aria-current="page">Lockkeeper</a><a href="https://${h(host)}/">Second Brain</a></nav>`
+    : "";
   const repos = d.present.repos;
   const branches = repos.reduce((n, r) => n + r.branches.length, 0);
   const open = repos.reduce((n, r) => n + Math.max(openPulls(r), r.order.length), 0);
@@ -293,7 +297,7 @@ export function renderMonitor(d: MonitorData): string {
   const failed = repos.reduce((n, r) => n + r.branches.filter(b => b.pr && b.ci === "fail").length, 0);
   const shared = repos.reduce((n, r) => n + r.branches.filter(b => b.overlaps.length > 0).length, 0);
   const body = monitorShell({
-    mark: MARK,
+    navigation, mark: MARK,
     poll: when(d.present.polledAt, d.now),
     advice: when(d.present.advisedAt, d.now),
     stats: [stat(d.only ? 1 : d.repos.length, d.only ? "repository shown" : "repositories"),
