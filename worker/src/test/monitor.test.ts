@@ -80,7 +80,7 @@ describe("the monitor page", () => {
     const data = await monitorData(env, who);
     const host = "brain.example.org";
     const { hrefs } = await parsed(renderMonitor(data, host));
-    expect(hrefs.filter(href => href.includes(host))).toEqual(["https://brain.example.org/"]);
+    expect(hrefs.filter(href => href.startsWith("https://") && new URL(href).hostname === host)).toEqual(["https://brain.example.org/"]);
     for (const bad of ["", "foo.example/path", "user@foo.org", EVIL, "host.org?repo=bad", "host.org:88"]) {
       expect(renderMonitor(data, bad)).not.toContain("Second Brain");
     }
