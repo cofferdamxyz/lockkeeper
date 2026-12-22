@@ -167,3 +167,4 @@ export default {
 } satisfies ExportedHandler<LockkeeperEnv>;
 
 export { app };
+export { DevelopmentPanel } from "./releases";

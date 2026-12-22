@@ -63,7 +63,7 @@ export class AccessError extends Error {
 export async function verifyAccess(
   env: Pick<LockkeeperEnv, "ACCESS_AUD" | "ACCESS_TEAM_DOMAIN" | "ENVIRONMENT">,
   request: Request,
-  opts: { fetcher?: typeof fetch; nowMs?: number } = {},
+  opts: { founder?: string; fetcher?: typeof fetch; nowMs?: number } = {},
 ): Promise<Identity> {
   const nowMs = opts.nowMs ?? Date.now();
   if (!env.ACCESS_AUD) {
@@ -75,7 +75,7 @@ export async function verifyAccess(
   const [h, p, s] = token.split(".");
   if (!h || !p || !s) throw new AccessError(401, "malformed Access assertion");
   let header: { kid?: string; alg?: string };
-  let claims: { aud?: string | string[]; iss?: string; exp?: number; nbf?: number; email?: string; common_name?: string; sub?: string };
+  let claims: { type?: string; iat?: number; aud?: string | string[]; iss?: string; exp?: number; nbf?: number; email?: string; common_name?: string; sub?: string };
   try {
     header = JSON.parse(new TextDecoder().decode(fromB64url(h)));
     claims = JSON.parse(new TextDecoder().decode(fromB64url(p)));
@@ -99,6 +99,10 @@ export async function verifyAccess(
   const nowS = nowMs / 1000;
   if (!claims.exp || claims.exp < nowS - 30) throw new AccessError(401, "Access assertion expired");
   if (claims.nbf && claims.nbf > nowS + 30) throw new AccessError(401, "Access assertion not yet valid");
+  if (opts.founder && (claims.type !== "app" || !claims.sub || claims.common_name !== undefined ||
+      claims.email !== opts.founder || !claims.iat || claims.iat > nowS + 30 || claims.exp <= nowS)) {
+    throw new AccessError(401, "person required");
+  }
   if (claims.email) return { who: claims.email, kind: "person" };
   if (claims.common_name) return { who: `service:${claims.common_name}`, kind: "service" };
   throw new AccessError(401, "Access assertion names nobody");

@@ -544,3 +544,5 @@ Kumo are build dependencies only. The Worker fills a static shell at
 request time behind Access. Keep all ledger content out of the build.
 For rollback revert the layout, generated module and dependency pins
 together. No new routes, storage, asset bindings or migrations are needed.
+
+The optional DevelopmentPanel entrypoint records one founder decision. See DESIGN.md. It has no public route and never deploys.

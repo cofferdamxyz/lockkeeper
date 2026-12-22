@@ -1,3 +1,4 @@
+import { releaseTool } from "./releases";
 import { landingOrder, landingText } from "./advice";
 import config from "../../lockkeeper.config";
 import type { Identity } from "./access";
@@ -29,6 +30,10 @@ const repoProp = { type: "string", description: `Repository, \`${config.owner}/<
 const pathsProp = { type: "array", items: { type: "string" }, description: "Paths relative to the repository root; directories end with `/`, globs use `*` and `**`." };
 
 export const TOOLS = [
+  ...["release_submit", "release_consume"].map(name => ({
+    name, description: "Reserved for the isolated dev controller. No approval authority.",
+    inputSchema: {type:"object", properties:{record:{type:"string"}}, required:["record"], additionalProperties:false},
+  })),
   {
     name: "brief",
     description: "What is in flight near your work in one repository, and what landed on its default branch recently. Call at session start.",
@@ -105,6 +110,9 @@ async function callTool(env: LockkeeperEnv, who: Identity, name: string, args: J
   const owner = config.owner;
   const str = (k: string) => (typeof args[k] === "string" ? (args[k] as string) : undefined);
   switch (name) {
+    case "release_submit":
+    case "release_consume":
+      return text(JSON.stringify(await releaseTool(env,who,name,args.record)));
     case "brief": {
       const f = await inFlight(env, { repo: repoName(args.repo, owner), paths: cleanPaths(args.paths), text: str("goal"), branch: str("branch") });
       return text(briefText(f));

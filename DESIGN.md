@@ -857,3 +857,12 @@ Only a person sees the second destination. The link opens the HTTPS root
 with no query and no referrer. It makes no background request. Dashboard
 authorization is independent. Never give the monitor dashboard credentials,
 data or a service binding. Omit the host to remove the link.
+
+### Development decision receipts
+
+Optional releasePanel configuration reserves one expiring settings row.
+A pinned service identity submits and consumes an exact two-worker record over
+MCP. Only the OS inbound DevelopmentPanel binding, with a verified human
+Access assertion and an explicit same-origin POST, can record a decision.
+Atomic compare-and-swap rejects a second decision or consumption. No publisher
+or GitHub write authority is added. The controller retains the audit receipt.
