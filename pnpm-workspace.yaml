@@ -14,3 +14,7 @@ overrides:
   # GHSA alert 30 (fixed in 4.6.6); a test-only copy, moved to the 4.x the
   # worker already uses (2026-11-04). Drop it once the pool depends on 4.6.6+.
   "@cloudflare/vitest-pool-workers>zod": "^4.6.6"
+  # Transitive fixes for GHSA-p4f5-76q4-ffq7, GHSA-37g9-w4hg-h9qr and GHSA-rfgr-cjwv-66j6.
+  "vite@>=8.3.0 <8.3.7": "8.3.7"
+  "ws@>=8.0.0 <8.23.0": "8.23.1"
+  "semver@>=7.0.0 <7.8.6": "7.8.6"
