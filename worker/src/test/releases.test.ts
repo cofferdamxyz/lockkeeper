@@ -54,7 +54,7 @@ it("requires a signed OS human assertion for the founder", async () => {
   resetAccessKeys();
 });
 
-import {deliver,preferences,publicKey} from "../push";
+import {deliver,preferences,publicKey,notify,reports} from "../push";
 it("isolates founder push, rejects arbitrary origins and removes gone endpoints",async()=>{
   const env=await testEnv();
   await resetDb(env);
@@ -73,6 +73,22 @@ it("isolates founder push, rejects arbitrary origins and removes gone endpoints"
   expect(await pref("on")).toEqual({enabled:true});
   expect(await pref("on")).toEqual({enabled:true});
   await expect(pref("approve")).rejects.toThrow();
+  const jobs:Promise<void>[]=[];
+  const queue=(job:Promise<void>)=>jobs.push(job);
+  const fake=(async()=>new Response(null,{status:201})) as typeof fetch;
+  await notify(env,origin,"release",queue,fake);
+  await Promise.all(jobs);
+  expect((await reports(env))[0].results).toEqual(["Accepted 201"]);
+  const failure=(async()=>{throw new TypeError(endpoint);}) as typeof fetch;
+  await notify(env,origin,"release",queue,failure);
+  await Promise.all(jobs);
+  const log=await reports(env);
+  expect(log[0].results).toEqual(["network failed (TypeError)"]);
+  expect(JSON.stringify(log)).not.toContain(endpoint);
+  await env.DB.prepare("INSERT INTO settings(key,value) VALUES (?,?)").bind("panel-report-test",JSON.stringify({at:Date.now()})).run();
+  expect(await notify(env,origin,"test",queue,fake)).toBe(false);
+  expect(jobs).toHaveLength(2);
+  await expect(pref("test")).rejects.toThrow();
   let checked=false;
   await expect(deliver(env,endpoint,origin,(async(url,init)=>{
     expect(url).toBe(endpoint);
@@ -81,7 +97,7 @@ it("isolates founder push, rejects arbitrary origins and removes gone endpoints"
     expect(new Headers(init?.headers).get("authorization")).toMatch(/^vapid t=.+, k=B/);
     checked=true;
     return new Response(null,{status:410});
-  }) as typeof fetch)).rejects.toThrow("push declined");
+  }) as typeof fetch)).resolves.toBe("Rejected 410");
   expect(checked).toBe(true);
   expect(await pref("status")).toEqual({enabled:false});
   await pref("on");

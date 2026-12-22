@@ -873,3 +873,12 @@ separate from the decision row. Only founder OS requests can manage them.
 A delivery failure has no effect on publication or consent. The signed VAPID
 request permits fixed HTTPS providers only, refuses redirects, expires after
 15 minutes and carries no release data. The notification TTL is 90 seconds.
+
+### Approval delivery diagnostics (0180)
+
+The founder may schedule a delayed test through the same authenticated
+OS preferences route, at most once per minute. No caller-selected target,
+message, approval or release. Both kinds use the same empty transport.
+Keep one last report per kind in settings with time and bounded outcomes,
+never URLs, provider bodies or keys. Provider acceptance alone cannot
+establish that a notification appeared on screen.

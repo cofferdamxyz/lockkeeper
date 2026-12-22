@@ -549,3 +549,6 @@ The optional DevelopmentPanel entrypoint records one founder decision. See DESIG
 
 Store the optional PANEL_VAPID P-256 private JWK as a Worker secret only.
 Rotation requires browser re-enrollment. The public key alone reaches OS.
+
+The founder panel shows the latest test and release provider results.
+A delayed test is independent of release submission and consent.
