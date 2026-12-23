@@ -886,3 +886,10 @@ establish that a notification appeared on screen.
 Workers accepts manual redirect handling. Reject every 3xx response
 without following it. Exercise the real Request constructor in tests
 so unsupported runtime options fail before a rollout.
+
+### Controller release
+
+Dispatch controllers use `lockkeeper release --expected-task ID`. The client
+compares the full ID with the checkout receipt and sends that same ID to
+the gateway, which checks ownership in its lease transaction. A mismatch
+stops before release or scratch cleanup. Interactive release is unchanged.

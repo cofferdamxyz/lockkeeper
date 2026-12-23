@@ -454,7 +454,9 @@ def main():
     commands.add_parser("event")
     commands.add_parser("event-target").add_argument("address")
     for op in ("scratch", "scratch-shared", "scratch-gc", "share-brief", "read-brief", "brief", "pulse", "check", "status", "watch", "renew", "release", "open", "activity"):
-        commands.add_parser(op)
+        command = commands.add_parser(op)
+        if op == "release":
+            command.add_argument("--expected-task")
     for op in ("start", "reserve"):
         cmd = commands.add_parser(op)
         if op == "start":
@@ -528,6 +530,9 @@ def main():
             print(json.dumps(reserve(root, branch, args.paths)))
         else:
             task = receipt(root).read_text().strip()
+            if args.op == "release" and args.expected_task is not None:
+                if not re.fullmatch("[a-f0-9]{32}", task) or task != args.expected_task:
+                    raise ValueError("Reservation replaced. Release refused.")
             reply = request(args.op, branch=branch, task=task)
             print(json.dumps(reply))
             if args.op == "release" and reply.get("released") is True:

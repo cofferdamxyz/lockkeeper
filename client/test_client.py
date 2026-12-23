@@ -10,6 +10,25 @@ class Client(unittest.TestCase):
         self.client = runpy.run_path(str(Path(__file__).with_name("lockkeeper")))
         self.env = self.client["start"].__globals__
 
+    def test_pinned_release(self):
+        task = "a" * 32
+        receipt = Mock()
+        request = Mock(return_value={"released": True})
+        scratch = Mock()
+        with patch.dict(self.env, request=request, receipt=lambda root: receipt,
+                        run=Mock(side_effect=["org/repo.git", "/tree", "dev/task"] * 2),
+                        scratch_module=lambda: scratch), patch("builtins.print"), \
+                patch.object(Path, "read_text", return_value='{"origin":"org/"}'), \
+                patch("sys.argv", ["lockkeeper", "release", "--expected-task", task]):
+            receipt.read_text.side_effect = ["b" * 32, task, "c" * 32]
+            with self.assertRaisesRegex(ValueError, "Reservation replaced"):
+                self.client["main"]()
+            request.assert_not_called()
+            scratch.queue.assert_not_called()
+            self.client["main"]()
+            request.assert_called_once_with("release", branch="dev/task", task=task)
+            scratch.queue.assert_called_once_with("repo", "dev/task", task)
+
     def test_core_open_and_reuse(self):
         item = dict(task="id", branch="dev/task")
         term = dict(address="t1", state="live", name="lk-id", cwd="/tree", labels={"lockkeeper":"id"})
