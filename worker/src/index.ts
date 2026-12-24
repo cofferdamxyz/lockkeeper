@@ -167,4 +167,5 @@ export default {
 } satisfies ExportedHandler<LockkeeperEnv>;
 
 export { app };
+export { PresentReader } from "./reader";
 export { DevelopmentPanel } from "./releases";

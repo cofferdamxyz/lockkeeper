@@ -77,6 +77,22 @@ export async function browser(env:LockkeeperEnv, req:Request, policy:Policy) {
   return Response.json({decision});
 }
 
+/**
+ * Whether a release request is waiting for a decision, and until when. Nothing else of the record
+ * leaves here: no challenge, fingerprint, commit, digest, version or binding. Null: not readable.
+ */
+export async function releaseWaiting(env:LockkeeperEnv): Promise<{waiting:boolean; expiresAt:string|null}|null> {
+  try {
+    const old=await getSetting(env,key);
+    if(!old) return {waiting:false,expiresAt:null};
+    const row=JSON.parse(old) as Row;
+    const expires=row.record.expires;
+    if(!Number.isSafeInteger(expires)) return null;
+    const waiting=row.state==="pending" && expires>now();
+    return {waiting,expiresAt:waiting ? new Date(expires*1000).toISOString() : null};
+  } catch { return null; }
+}
+
 // Only a named inbound service binding. No public URL, MCP decision tool or publisher.
 export class DevelopmentPanel extends WorkerEntrypoint<LockkeeperEnv> {
   async fetch(req:Request) {

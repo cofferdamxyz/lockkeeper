@@ -194,10 +194,15 @@ with its reasons, Clef's numbers, label suggestion and issue (§7).
 **The present state.** `GET /v1/present?repo=`: per repository the
 branches in flight with their pull request, CI, issue and the files each
 shares with the others, the live claims and the landing order, in one
-read. It is what a tracker draws; the Cofferdam OS gatekeeper over
-Lockkeeper (`packages/lockkeeper-gatekeeper` in `cofferdam-os`,
-read-only, with its own Access service token) reads it for the
-Development Tracker's Present column.
+read. It is what a tracker draws. A Worker in the same account can read
+the same through the `PresentReader` entrypoint, over a private service
+binding with no credential: one method, `read(repo?)`, and `fetch`
+answers 404. It adds `release`, whether a release request is waiting for
+a decision and until when, or null when that cannot be read. It never
+returns the challenge, the fingerprint or any part of the request, and it
+decides and writes nothing. The Cofferdam OS gatekeeper over Lockkeeper
+(`packages/lockkeeper-gatekeeper` in `cofferdam-os`) reads it for the
+Development Panel.
 
 | Route | What it answers |
 |---|---|
@@ -726,6 +731,9 @@ This prevents accidental cross-session routing within a shared account.
 
 - 2026-11-13: the advising pass deployed with comments on (Worker version
   `42c2f6e4`).
+
+- 2026-12-24: the `PresentReader` entrypoint (§6), so the OS gatekeeper
+  needs no Access token.
 
 - 2026-11-11: the advising pass built (§7): Clef's three questions over
   the open pull requests of a repository after each poll, the landing

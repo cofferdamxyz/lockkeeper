@@ -547,6 +547,8 @@ together. No new routes, storage, asset bindings or migrations are needed.
 
 The optional DevelopmentPanel entrypoint records one founder decision. See DESIGN.md. It has no public route and never deploys.
 
+The PresentReader entrypoint gives another Worker in the same account the present state, read-only, over a service binding, with whether a release is waiting. It has no public route and needs no credential.
+
 Store the optional PANEL_VAPID P-256 private JWK as a Worker secret only.
 Rotation requires browser re-enrollment. The public key alone reaches OS.
 
