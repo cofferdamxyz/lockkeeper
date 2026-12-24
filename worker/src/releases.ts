@@ -87,7 +87,7 @@ export async function releaseWaiting(env:LockkeeperEnv): Promise<{waiting:boolea
     if(!old) return {waiting:false,expiresAt:null};
     const row=JSON.parse(old) as Row;
     const expires=row.record.expires;
-    if(!Number.isSafeInteger(expires)) return null;
+    if(!Number.isSafeInteger(expires) || !["pending","approve","deny","consumed"].includes(row.state)) return null;
     const waiting=row.state==="pending" && expires>now();
     return {waiting,expiresAt:waiting ? new Date(expires*1000).toISOString() : null};
   } catch { return null; }

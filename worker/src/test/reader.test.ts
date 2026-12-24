@@ -49,7 +49,7 @@ describe("the present reader", () => {
   });
 
   it("says it does not know rather than that nothing waits", async () => {
-    for (const value of ["not json", "{}", JSON.stringify({ state: "pending", record: { expires: "soon" } })]) {
+    for (const value of ["not json", "{}", JSON.stringify({ state: "pending", record: { expires: "soon" } }), JSON.stringify({ state: "other", record: { expires: 9999999999 } })]) {
       await env.DB.prepare("INSERT INTO settings(key,value) VALUES ('dev_release_v1',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(value).run();
       expect(await releaseWaiting(env), value).toBeNull();
     }
